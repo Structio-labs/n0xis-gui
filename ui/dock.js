@@ -60,7 +60,18 @@ export function initDock(deps) {
           (n.tabs || []).forEach(t => { if (!t.inst || seenInst.has(t.inst)) t.inst = nid(); seenInst.add(t.inst); });
         } else { heal(n.kids && n.kids[0]); heal(n.kids && n.kids[1]); }
       };
-      for (const k in o) { heal(o[k]); trees[k] = o[k]; hist[k] = []; fut[k] = []; }
+      // 3) a saved layout may name a widget the catalog no longer has: drop its
+      //    tab, and the area with it when it was the only one. A workspace left
+      //    with nothing opens with its default layout.
+      const known = n => {
+        if (!n) return null;
+        if (n.t !== 'leaf') { const [a, b] = (n.kids || []).map(known); if (a && b) { n.kids = [a, b]; return n; } return a || b || null; }
+        const shown = (n.tabs || [])[n.active];
+        n.tabs = (n.tabs || []).filter(t => widgets[t.key]);
+        n.active = Math.max(0, n.tabs.indexOf(shown));
+        return n.tabs.length ? n : null;
+      };
+      for (const k in o) { const had = o[k]; heal(had); const t = known(had); if (had && !t) continue; trees[k] = t; hist[k] = []; fut[k] = []; }
     } catch {}
   }
 

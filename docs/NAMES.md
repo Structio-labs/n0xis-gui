@@ -28,7 +28,7 @@ linear listing, cross-references):
 - Names always resolve against **this** binary's `.n0x/` (the session runs in its
   project dir), so two different targets never share names.
 
-## For an AI driving the GUI/engine
+## The same from a script
 
 - Rename: `annotate name --addr <va> --value <name>` (omit `--value` to clear).
 - Comment: `annotate comment --addr <va> --value <text>`. Type note: `annotate type …`.

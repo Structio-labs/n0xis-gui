@@ -26,7 +26,6 @@ const ICON = {
   play: "<path d='M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z' />",
   hex: "<rect x='14' y='14' width='4' height='6' rx='2' /> <rect x='6' y='4' width='4' height='6' rx='2' /> <path d='M6 20h4' /> <path d='M14 10h4' /> <path d='M6 14h2v6' /> <path d='M14 4h2v6' />",
   regs: "<path d='M12 3v18' /> <rect width='18' height='18' x='3' y='3' rx='2' /> <path d='M3 9h18' /> <path d='M3 15h18' />",
-  chat: "<path d='M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z' />",
   note: "<path d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' /> <path d='M14 2v5a1 1 0 0 0 1 1h5' /> <path d='M10 9H8' /> <path d='M16 13H8' /> <path d='M16 17H8' />",
   add: "<path d='M5 12h14' /> <path d='M12 5v14' />",
   reset: "<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' /> <path d='M3 3v5h5' />",
@@ -131,8 +130,8 @@ $('#dockspace').addEventListener('click', e => {
     const g = e.target.closest(sel);
     if (g && !g.hasAttribute('data-ws')) { g.parentElement.querySelectorAll(sel).forEach(x => x.classList.remove('on')); g.classList.add('on'); return; }
   }
-  // give every other actionable control feedback (Copilot suggestions, scanner buttons, dropdowns…)
-  const act = e.target.closest('.sugb, .b, .selbox, .cbtn, .provsel');
+  // give every other actionable control feedback (scanner buttons, dropdowns…)
+  const act = e.target.closest('.b, .selbox, .cbtn');
   if (act) { const t = act.textContent.trim(); if (act.classList.contains('b')) echo('scan ' + t.toLowerCase(), 'ok · 3 candidates'); else toast(t); return; }
   // freeze toggle in the watchlist
   const frz = e.target.closest('.frz'); if (frz) { frz.classList.toggle('on'); return; }
@@ -304,15 +303,14 @@ const COMMANDS = [
   ['Memory scan…', 'Hunt a value in a live process', '', () => { setWorkspace('dynamic'); if (!isLive()) pickProcess(); }],
   ['Attach to a process', 'Bind a live process to this session', '', () => pickProcess()],
   ['Apply FLIRT signatures', 'Name statically-linked library code', '', () => echo('sig apply --flirt zlib-1.3.1.npat', 'named 118 functions')],
-  ['Explain this with Copilot', 'Walk through the current function', '↵', () => toast('Copilot')],
   ['Change theme…', 'Switch the colour palette', '', () => settings.classList.add('on')],
-  ['Open settings', 'Preferences and providers', ',', () => settings.classList.add('on')],
+  ['Open settings', 'Preferences', ',', () => settings.classList.add('on')],
 ];
 
 /* ---- settings registry: every option is a searchable palette entry (F1) ----
    getSet/setSet persist to localStorage; the command palette lists each setting
    with its current value and toggles/cycles it, so any preference is findable by
-   typing — the VS Code F1 model. Docs live in docs/SETTINGS.md for AI/user. */
+   typing — the VS Code F1 model. Docs live in docs/SETTINGS.md. */
 const SETTINGS = [
   { id: 'cache.mode', label: 'Cache location', desc: 'Where analysis caches (IR + xref index) are stored', def: 'central',
     choices: [['central', 'Central (~/.local/share)'], ['project', 'Beside the binary'], ['custom', 'Custom folder…']] },
@@ -1570,14 +1568,6 @@ const WIDGETS = {
     <div class="gzoom"><button class="gz-in">+</button><div class="gzl">100%</div><button class="gz-out">−</button><button class="gz-fit">${svg('M4 9V5a1 1 0 0 1 1-1h4;M20 9V5a1 1 0 0 0-1-1h-4;M4 15v4a1 1 0 0 0 1 1h4;M20 15v4a1 1 0 0 1-1 1h-4','')}</button></div></div></div>`,
     init: root => initGraphWidget(root) },
 
-  copilot: { title: 'Copilot', icon: 'chat', body: () => `<div class="wfill">
-    <div class="chat" style="flex:1"><div class="msg"><div class="av me">ME</div><div class="bub mine">What does <span class="mono" style="color:var(--acc)">crc32_z</span> do?</div></div>
-    <div class="msg"><div class="av ai">AI</div><div><div class="bub">This is the <b>zlib CRC-32</b> checksum core. It folds each input byte through a 256-entry table (<span class="mono" style="color:var(--st)">crc_table</span>) — byte-by-byte until 8-aligned, then 8 bytes per pass.<div style="margin-top:6px;color:var(--tx1)">• <span class="mono">rsi</span> = buffer, <span class="mono">rdx</span> = length, <span class="mono">rdi</span> = seed.</div></div>
-    <div class="sug"><span class="sugb">Find callers</span><span class="sugb">Explain “SSA”</span><span class="sugb">Rename vars</span></div></div></div></div>
-    <div class="ai-scopebar" title="What the AI can see: the selected function, or the lines you select in the Linear view">${svg('M12 2a10 10 0 1 0 0 20a10 10 0 0 0 0-20;M12 8v4;M12 16h.01','')}<span class="ai-scope">whole binary</span></div>
-    <div class="ask"><span class="provsel">Claude · cloud</span>Ask, or “guide me through…”<span class="grow"></span><span style="color:var(--acc)">↵</span></div></div>`,
-    init: () => refreshAiScope() },
-
   details: { title: 'Details · Provenance', icon: 'note', body: () => `<div class="det selectable" style="height:100%">
     <div><div class="dk">Signature</div><span class="mono">uint64_t crc32_z(uint64_t, void*, uint64_t)</span></div>
     <div><div class="dk">Callers</div><div class="xr"><span class="fnc mono">crc32</span> <span style="color:var(--tx2)">→ tail-call</span><span class="hit">live 1,204</span></div><div class="xr"><span class="fnc mono">compress2</span> <span style="color:var(--tx2)">→ 0x14e6</span><span class="hit">live 3</span></div></div>
@@ -1932,16 +1922,9 @@ const linears = [];
 // ENTIRE function table at once (full extent immediately) and fills in as bodies load.
 const vaNum = a => parseInt(String(a || '').replace(/[^0-9a-fx]/gi, ''), 16) || 0;
 
-// ---- AI context scope: the AI sees ONLY the selected function, or, when lines are
-// selected in the Linear view, exactly that address range. Shown as a chip in Copilot.
+// ---- the lines selected in the Linear view
 let linSel = null;                          // {a,b} numeric addresses, or null
 const linWarmed = new Set();                // numeric fn addrs whose disassembly is cached (fills the minimap)
-function aiScopeText() {
-  if (linSel) { const a = Math.min(linSel.a, linSel.b), b = Math.max(linSel.a, linSel.b); return a === b ? `line @ 0x${a.toString(16)}` : `lines 0x${a.toString(16)}–0x${b.toString(16)}`; }
-  if (selName || selAddr) return (selName || selAddr) + (selAddr && selName ? ' · ' + selAddr : '');
-  return 'whole binary';
-}
-function refreshAiScope() { $$('.ai-scope').forEach(el => { el.textContent = aiScopeText(); }); }
 
 function initLinear(root) {
   const view = root.querySelector('.linear'), map = root.querySelector('.lin-map'), wrap = root.querySelector('.lin-wrap');
@@ -2031,7 +2014,7 @@ function initLinear(root) {
     const t = vaNum(selAddr);
     view.querySelectorAll('.lin-row.cur').forEach(n => n.classList.remove('cur'));
     view.querySelectorAll('.lin-row[data-addr]').forEach(n => { if (vaNum(n.getAttribute('data-addr')) === t) n.classList.add('cur'); });
-    // paint the AI line-selection band
+    // paint the line-selection band
     view.querySelectorAll('.lin-row.selline').forEach(n => n.classList.remove('selline'));
     if (linSel) { const a = Math.min(linSel.a, linSel.b), b = Math.max(linSel.a, linSel.b); view.querySelectorAll('.lin-row[data-addr]').forEach(n => { const v = vaNum(n.getAttribute('data-addr')); if (v >= a && v <= b) n.classList.add('selline'); }); }
   }
@@ -2072,7 +2055,7 @@ function initLinear(root) {
     if (view.scrollTop + view.clientHeight > view.scrollHeight - 320) appendNext();
     drawVp();
   });
-  // click a row → select for the AI; shift-click → extend a line range (addresses passed to the AI)
+  // click a row → select it; shift-click → extend to a range of lines
   view.addEventListener('click', e => {
     // Clicking a function NAME header in the listing = select & decompile it — the
     // way to decompile after scrolling there with the minimap (which is scroll-only).
@@ -2081,7 +2064,7 @@ function initLinear(root) {
     const row = e.target.closest('.lin-row[data-addr]'); if (!row) return;
     const v = vaNum(row.getAttribute('data-addr'));
     if (e.shiftKey && linSel) linSel.b = v; else linSel = { a: v, b: v };
-    markSel(); refreshAiScope();
+    markSel();
   });
   // Minimap = a PURE global scrollbar over the whole program, fully decoupled from
   // the decompiler. Click or drag only SCROLLS the listing; it never decompiles
@@ -2224,7 +2207,6 @@ function onSymbolSelect() {
   if ($('.xrefs')) { paintXrefs(); loadXrefs(my); }
   if ($('.graphwrap')) loadGraph();
   linears.forEach(r => { if (r.isConnected) r._linJump?.(selAddr); });
-  refreshAiScope();                          // a new function became the AI's context
 }
 
 /* ---- memory scanner: real `scan value` / `scan filter` against the attached pid ---- */
@@ -2294,7 +2276,7 @@ const DEFAULT_LAYOUTS = {
   decompile: C(0.82,
     R(0.2, L('functions'),
       0.8, R(0.66, C(0.68, L('decompiler', 'linear'), 0.32, L('disassembly')),
-                 0.34, C(0.58, L('copilot'), 0.42, L('details', 'variables', 'xrefs', 'bookmarks')))),
+                 0.34, L('details', 'variables', 'xrefs', 'bookmarks'))),
     0.18, L('output', 'console')),
   static: R(0.22, L('functions'),
     0.78, R(0.6, C(0.7, L('decompiler', 'linear'), 0.3, L('disassembly')),
@@ -2302,7 +2284,7 @@ const DEFAULT_LAYOUTS = {
   graph: L('graph'),
   dynamic: R(0.34, C(0.4, L('registers', 'stack'), 0.6, L('watchpoints')),
     0.66, R(0.5, C(0.55, L('scanner'), 0.45, L('livemem')),
-               0.5, C(0.5, L('watchlist'), 0.5, L('copilot')))),
+               0.5, L('watchlist'))),
 };
 
 // tiling dock instance (Blender/AreaKit-style: split · tabs · resize · undo)
@@ -2343,7 +2325,7 @@ function deepLink() {
   if (valid.includes(ws)) { openTarget(ws === 'dynamic' ? 'dynamic' : 'static'); setWorkspace(ws); }
   if (p.get('settings') === '1') settings.classList.add('on');
   if (p.get('palette') === '1') openPal();
-  if (p.get('widgets') === '1') { openTarget('static'); setWorkspace('decompile'); ['decomp', 'regs', 'copilot', 'notes'].forEach(k => dock.addWidget(k)); }
+  if (p.get('widgets') === '1') { openTarget('static'); setWorkspace('decompile'); ['registers', 'bookmarks'].forEach(k => dock.addWidget(k)); }
 }
 
 /* =====================================================================

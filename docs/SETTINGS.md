@@ -7,8 +7,7 @@ there is no buried preferences tree; anything you can configure is findable by
 typing. Settings persist in the browser store (`localStorage`, key
 `n0x.set.<id>`), per machine.
 
-This file is the catalog an AI (or you) can read to know what exists and how to
-change it.
+This file is the catalog: what exists and how to change it.
 
 ## Cache & storage
 

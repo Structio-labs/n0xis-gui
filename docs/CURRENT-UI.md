@@ -105,7 +105,7 @@ Opened by Ctrl+Shift+P, Ctrl+P or F1. Substring filter, ↑/↓, Enter, Esc.
 - **Area marker** (top-left icon): change which widget the area shows, close the area.
 - **Undo / redo**: 80 steps per workspace, Ctrl+Shift+Z / Ctrl+Shift+Y.
 - **Persistence**: `localStorage` key `n0xis.dock.v2`; on load, duplicated ids from older
-  saves are repaired.
+  saves are repaired, and a saved tab whose widget the catalog no longer has is dropped.
 - **Empty workspace**: placeholder with "Add widget" and "Reset to default".
 - **Add-widget palette**: a click adds the widget by splitting the largest area; a drag
   places it.
@@ -114,12 +114,12 @@ Default layouts:
 
 | Workspace | Layout |
 | --- | --- |
-| Decompile | Functions (left) · tabs Decompiler + Linear over Disassembly · Copilot over tabs Details + Variables + Xrefs + Bookmarks · bottom strip: tabs Output + Console |
+| Decompile | Functions (left) · tabs Decompiler + Linear over Disassembly · tabs Details + Variables + Xrefs + Bookmarks · bottom strip: tabs Output + Console |
 | Static | Functions · tabs Decompiler + Linear over Disassembly · tabs Variables + Triage + Types over tabs Strings + Xrefs + Bookmarks |
 | Graph | Control-flow graph alone |
-| Dynamic | tabs Registers + Stack over Watchpoints · Memory scanner over Live memory · Watchlist over Copilot |
+| Dynamic | tabs Registers + Stack over Watchpoints · Memory scanner over Live memory · Watchlist |
 
-## 6. Widget catalog (24 widgets)
+## 6. Widget catalog (23 widgets)
 
 | Key | Title | Source | Notes |
 | --- | --- | --- | --- |
@@ -130,7 +130,6 @@ Default layouts:
 | `linear` | Linear · listing | engine | Whole program as one listing. Sliding window of whole functions (at most 5 000 rows) that loads up and down while scrolling. Each function stops at its exact end (`.pdata`) or at the next function. Asm and Pseudo modes. Minimap over the whole function table (brighter = loaded, accent = named); click or drag scrolls, and fast drags collapse into one jump. Clicking a function header selects it; click / shift-click selects a line range, which becomes the AI scope. |
 | `hex` | Hex | demo | |
 | `graph` | Control-flow graph | engine | See §7. |
-| `copilot` | Copilot | demo | Sample conversation. The scope chip is real: the selected function, or the line range selected in Linear. |
 | `details` | Details · Provenance | demo | |
 | `output` | Output | demo | Sample lines, plus echoes of some actions (see §11). |
 | `registers`, `watchpoints`, `livemem`, `watchlist`, `stack`, `strings` | live-target and strings panels | demo | |
@@ -175,7 +174,7 @@ Default layouts:
 - **After an edit**: the result cache is cleared, the name in the function list is
   updated, every open view and the bookmarks refresh.
 - **Selection**: one selected address and name drive the decompiler, disassembly,
-  xrefs, graph, linear listing, AI scope and status bar. Only widgets that are mounted
+  xrefs, graph, linear listing and status bar. Only widgets that are mounted
   are refreshed.
 - **Go to** (Ctrl+G): an exact function name or address from the loaded list; otherwise
   any hex address.
@@ -201,7 +200,7 @@ Default layouts:
 
 - **Settings overlay** panes: Appearance (6 themes: Midnight, Deep, Light, Nebula, Warm,
   Forest; UI scale 90 / 100 / 110 / 125 %), Layout, Editor & code, Analysis, Dynamic &
-  debug, AI Copilot, Keybindings, Advanced. Only Appearance, Keybindings and Advanced
+  debug, Keybindings, Advanced. Only Appearance, Keybindings and Advanced
   (engine binary; reset all preferences) are wired; the other panes are static controls.
 - **Palette settings**, saved as `n0x.set.<id>` (see `docs/SETTINGS.md`): `cache.mode`,
   `cache.keepOnClose`, `analyze.autorun`, `analyze.warmCfg`.
@@ -227,7 +226,7 @@ Default layouts:
 
 Found by reading the code, not by running it. Most severe first.
 
-1. **Sample content looks real in the native app.** With a real binary open, Copilot,
+1. **Sample content looks real in the native app.** With a real binary open,
    Details · Provenance, Output, Registers, Watchpoints, Live memory, Hex, Watchlist,
    Strings and Stack still show built-in sample content. The status bar starts with a
    sample address and name and a fixed `FLIRT · WARP` label; the target chip starts with
@@ -254,8 +253,7 @@ Found by reading the code, not by running it. Most severe first.
 8. **Field names are guessed.** The UI accepts several names for the same field
    (`addr | address | va`, `name | symbol | label`, `matches | hits | identified |
    constants`), so the engine contract it relies on is not pinned.
-9. **Smaller:** notes are not saved; `?widgets=1` names two widgets that do not exist
-   (`decomp`, `regs`); the redo shortcut is documented as Ctrl+Shift+X but bound to
+9. **Smaller:** notes are not saved; the redo shortcut is documented as Ctrl+Shift+X but bound to
    Ctrl+Shift+Y; the `+` workspace tab, help links and several menu items are toast-only;
    the palette footer's capability count is fixed text.
 
@@ -309,7 +307,7 @@ one shows and how it was checked is in `native/README.md` and the commit message
   Strings (`strings`, filtered and paged by the engine)
 
 Not ported, on purpose: the catalog widgets that had no engine behind them in this build
-(Code, Copilot, Details, Output, Registers, Watchpoints, Live memory, Watchlist, Stack,
+(Code, Details, Output, Registers, Watchpoints, Live memory, Watchlist, Stack,
 Notes). Each comes back only with an engine result to show. Variables, Hex and Strings came
 back that way (2026-10-05): Variables from the decompiler's own list, Hex from `mem span` and
 Strings from `strings`, both of which the engine gained for them.
