@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui_kit::base::dock::{PanelId, PanelView};
-use gpui_kit::component::dock::{DockAreaState, DockLayout, panel_handle, register_panel};
+use gpui_kit::component::dock::{DockAreaState, DockLayout, PanelInfo, PanelState, panel_handle, register_panel};
 use gpui_kit::*;
 
 use crate::assets::AppIcon;
@@ -454,10 +454,64 @@ impl SavedWorkspaces {
     }
 }
 
+/// `state` without the panels this build does not have, and without the groups
+/// that held nothing else; nothing at all when none is left. The dock would
+/// draw such a panel as a tab that says it is not registered. `gone` collects
+/// their names.
+fn known_panels(mut state: PanelState, gone: &mut Vec<String>) -> Option<PanelState> {
+    let had = state.children.len();
+    if let PanelInfo::Panel(_) = state.info {
+        if PanelKind::from_name(&state.panel_name).is_none() {
+            gone.push(state.panel_name);
+            return None;
+        }
+        return Some(state);
+    }
+    let kept: Vec<Option<PanelState>> = state.children.into_iter().map(|child| known_panels(child, gone)).collect();
+    match &mut state.info {
+        // The same panel stays shown; where it is the one gone, the next one is.
+        PanelInfo::Tabs { active_index } if kept.iter().any(Option::is_none) => {
+            let before = kept.iter().take(*active_index).flatten().count();
+            *active_index = before.min(kept.iter().flatten().count().saturating_sub(1));
+        }
+        PanelInfo::Stack { sizes, .. } if sizes.len() == had => {
+            let mut stays = kept.iter().map(Option::is_some);
+            sizes.retain(|_| stays.next().unwrap_or(true));
+        }
+        _ => {}
+    }
+    state.children = kept.into_iter().flatten().collect();
+    (had == 0 || !state.children.is_empty()).then_some(state)
+}
+
+/// Take the panels this build does not have out of every saved workspace; one
+/// left with none starts from its default. Returns what to tell the user.
+fn drop_unknown_panels(saved: &mut SavedWorkspaces) -> Option<String> {
+    let mut gone = Vec::new();
+    for (workspace, mut dock) in std::mem::take(&mut saved.layouts) {
+        match known_panels(dock.center, &mut gone) {
+            Some(center) => {
+                dock.center = center;
+                saved.layouts.insert(workspace, dock);
+            }
+            None => {
+                saved.strips.remove(&workspace);
+            }
+        }
+    }
+    // A group's strip is found by the names of its panels.
+    for strip in saved.strips.values_mut().flatten() {
+        strip.panels.retain(|name| PanelKind::from_name(name).is_some());
+    }
+    gone.sort_unstable();
+    gone.dedup();
+    (!gone.is_empty()).then(|| format!("The saved layout had panels this version does not have, so they were left out: {}.", gone.join(", ")))
+}
+
 /// Read the saved workspaces. A file from before workspaces (one layout) is
 /// taken as the Decompile workspace's layout rather than set aside; a
 /// workspace whose layout is of another version starts from its default, and
-/// the second value says which.
+/// a panel this build does not have is left out. The second value says so.
 pub fn read_workspaces_from(json: Option<&str>) -> Result<(SavedWorkspaces, Option<String>), SavedLayout> {
     let json = json.ok_or(SavedLayout::Missing)?;
     if let Ok(mut saved) = serde_json::from_str::<SavedWorkspaces>(json) {
@@ -469,15 +523,18 @@ pub fn read_workspaces_from(json: Option<&str>) -> Result<(SavedWorkspaces, Opti
             saved.layouts.remove(w);
             saved.strips.remove(w);
         }
-        let note = (!stale.is_empty()).then(|| {
+        let stale_note = (!stale.is_empty()).then(|| {
             let names: Vec<&str> = stale.iter().map(|w| w.title()).collect();
             format!("The saved layout of {} is from another version; those start from their default.", names.join(", "))
         });
-        return Ok((saved, note));
+        let notes: Vec<String> = stale_note.into_iter().chain(drop_unknown_panels(&mut saved)).collect();
+        return Ok((saved, (!notes.is_empty()).then(|| notes.join(" "))));
     }
     // One layout, as saved before there were workspaces.
     let single = read_saved_from(Some(json))?;
-    Ok((SavedWorkspaces::new(Workspace::Decompile, BTreeMap::from([(Workspace::Decompile, Arrangement::plain(single))])), None))
+    let mut saved = SavedWorkspaces::new(Workspace::Decompile, BTreeMap::from([(Workspace::Decompile, Arrangement::plain(single))]));
+    let note = drop_unknown_panels(&mut saved);
+    Ok((saved, note))
 }
 
 pub fn read_workspaces() -> Result<(SavedWorkspaces, Option<String>), SavedLayout> {
@@ -586,6 +643,46 @@ mod tests {
         let err = read_saved_from(Some(&json)).unwrap_err();
         assert_eq!(err, SavedLayout::OtherVersion(Some(LAYOUT_VERSION + 1)));
         assert!(err.explain().unwrap().contains("another version"));
+    }
+
+    fn leaf(name: &str) -> PanelState {
+        PanelState { panel_name: name.into(), children: Vec::new(), info: PanelInfo::Panel(serde_json::Value::Null) }
+    }
+
+    fn group(names: &[&str], active_index: usize) -> PanelState {
+        PanelState { panel_name: "TabPanel".into(), children: names.iter().map(|n| leaf(n)).collect(), info: PanelInfo::Tabs { active_index } }
+    }
+
+    fn side_by_side(children: Vec<PanelState>, sizes: &[f32]) -> PanelState {
+        let sizes = sizes.iter().map(|s| gpui_kit::px(*s)).collect();
+        PanelState { panel_name: "StackPanel".into(), children, info: PanelInfo::Stack { sizes, axis: 0 } }
+    }
+
+    fn holding(center: PanelState) -> DockAreaState {
+        DockAreaState { version: Some(LAYOUT_VERSION), center, ..Default::default() }
+    }
+
+    /// A panel can be taken out of the program after layouts naming it were saved.
+    #[test]
+    fn a_saved_panel_this_build_does_not_have_is_left_out_and_named() {
+        let was = side_by_side(vec![group(&["functions"], 0), group(&["gone", "graph", "linear"], 2), group(&["gone"], 0)], &[200., 500., 300.]);
+        let only = holding(group(&["gone"], 0));
+        let saved = SavedWorkspaces {
+            workspaces_version: 1,
+            current: Workspace::Static,
+            layouts: BTreeMap::from([(Workspace::Static, holding(was)), (Workspace::Graph, only)]),
+            strips: BTreeMap::from([(Workspace::Static, vec![strip(&["gone", "graph", "linear"], Side::Left)])]),
+        };
+        let (read, note) = read_workspaces_from(Some(&serde_json::to_string(&saved).unwrap())).unwrap();
+        let now = side_by_side(vec![group(&["functions"], 0), group(&["graph", "linear"], 1)], &[200., 500.]);
+        assert_eq!(read.layouts.get(&Workspace::Static), Some(&holding(now)), "the rest stays as it was, the shown tab included");
+        assert_eq!(read.strips[&Workspace::Static], [strip(&["graph", "linear"], Side::Left)], "the group keeps its tabs' side");
+        assert!(!read.layouts.contains_key(&Workspace::Graph), "a workspace with nothing left starts from its default");
+        assert!(note.unwrap().ends_with("left out: gone."));
+
+        let shown = SavedWorkspaces::new(Workspace::Static, BTreeMap::from([(Workspace::Static, Arrangement::plain(holding(group(&["graph", "gone"], 1))))]));
+        let (read, _) = read_workspaces_from(Some(&serde_json::to_string(&shown).unwrap())).unwrap();
+        assert_eq!(read.layouts[&Workspace::Static].center, group(&["graph"], 0), "the shown one gone, another is shown");
     }
 
     #[test]
