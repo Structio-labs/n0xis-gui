@@ -11,7 +11,6 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{self, Editor, EditorState};
 use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::component::Icon;
-use gpui_kit::base::Selectable as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use n0xis_client::{ClientError, DecompStyle, Decompile, Engine, FunctionEntry, Variable};
@@ -19,6 +18,7 @@ use n0xis_client::{ClientError, DecompStyle, Decompile, Engine, FunctionEntry, V
 use crate::assets::AppIcon;
 use crate::context::{EditAt, EditKind, ShowAt};
 use crate::layout::PanelKind;
+use crate::look;
 use crate::nav::{Location, parse_va};
 use crate::panel::dock_panel;
 use crate::{Rename, SetType};
@@ -290,11 +290,7 @@ impl DecompilerView {
                     })
             }))
             .children(DecompStyle::ALL.into_iter().map(|style| {
-                Button::new(SharedString::from(format!("style-{}", style.as_str())))
-                    .label(style.as_str())
-                    .xsmall()
-                    .ghost()
-                    .selected(self.style == style)
+                look::pill(Button::new(SharedString::from(format!("style-{}", style.as_str()))).label(style.as_str()), self.style == style, cx)
                     .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| view.set_style(style, window, cx)))
             }))
     }

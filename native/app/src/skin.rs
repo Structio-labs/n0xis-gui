@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Tymofii Kosovskyi
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-//! How the dock looks. GPUI Kit's skin draws the area, the splits and the
-//! content of a group; this one draws each group's tabs, which run along any
-//! side of the group, as icons or with names, and answer a right click.
+//! How the dock looks. Each group is a card on the window ([`crate::look`]),
+//! and this skin draws its header and its tabs, which run along any side of the
+//! group, as icons or with names, and answer a right click. The content of a
+//! group is GPUI Kit's to draw.
 //!
 //! Where a group's tabs run is the group's own setting ([`Strip`]). While the
 //! app runs it is kept by the group's node ([`Strips`]); in a snapshot and on
@@ -15,28 +16,22 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::base::{Placement, ResizeHandleContext};
+use gpui_kit::base::{Placement, ResizeHandleContext, Tab, Tabs};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dock::{
     AnyDrag, BasePanelView, DockArea, DockAreaRenderer, DockContext, DockPlacement, DockSkin, DragPanel, DropIndicator,
     NodeId, PaneRef, PanelId, PanelState, TabGroupContext, TabGroupRenderer,
 };
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::assets::AppIcon;
 use crate::layout::{PanelKind, ReplacePanel};
+use crate::look;
 
-/// How tall a strip of tabs across a group is, and the header above a group
-/// whose tabs run along another side.
-const BAR_HEIGHT: Pixels = px(30.);
-/// How wide a strip down a side is: icons alone, and icons with names.
-const ICON_STRIP: Pixels = px(32.);
-const NAME_STRIP: Pixels = px(150.);
 /// What follows the pointer while a tab is dragged.
 const DRAG_PREVIEW: Size<Pixels> = size(px(140.), px(28.));
 /// The most a tab's name takes on a strip across a group; a longer one is cut.
@@ -183,8 +178,8 @@ impl Strip {
     }
 
     /// How wide the strip is when it runs down a side.
-    fn width(self) -> Pixels {
-        if self.names() { NAME_STRIP } else { ICON_STRIP }
+    fn width(self) -> Rems {
+        if self.names() { look::NAME_STRIP } else { look::ICON_STRIP }
     }
 }
 
@@ -310,19 +305,19 @@ impl Skin {
 
 impl DockAreaRenderer for Skin {
     fn frame(&self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-        self.kit.frame(window, cx)
+        look::desk(self.kit.frame(window, cx), cx)
     }
 
     fn split_frame(&self, node: NodeId, axis: Axis, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-        self.kit.split_frame(node, axis, window, cx)
+        self.kit.split_frame(node, axis, window, cx).bg(look::window(cx))
     }
 
     fn center_frame(&self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         self.kit.center_frame(window, cx)
     }
 
-    fn render_split_handle(&self, handle: &ResizeHandleContext, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
-        self.kit.render_split_handle(handle, window, cx)
+    fn render_split_handle(&self, handle: &ResizeHandleContext, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
+        Some(look::divider(handle, cx))
     }
 
     fn render_dock(&self, dock: &DockContext, content: AnyElement, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -398,6 +393,33 @@ impl FollowShown {
     }
 }
 
+/// The part of a strip across a group that scrolls. The scroll counts its
+/// direct children, so the tabs must be those, and first.
+fn scrolled(scroll: &ScrollHandle) -> Tabs {
+    Tabs::new("tabs-inner").flex().flex_row().h_full().flex_1().min_w_0().gap_1().items_center().overflow_x_scroll().track_scroll(scroll)
+}
+
+/// A tab's name on a strip across a group. A [`Tab`] sets lines as high as the
+/// letters are large, which cuts what hangs below them where the name is cut.
+fn tab_name(title: SharedString) -> Div {
+    div().max_w(TAB_NAME_WIDTH).line_height(relative(1.5)).truncate().child(title)
+}
+
+/// The cross on a tab, shown under the pointer only: the service area closes
+/// the panel shown, and a cross on every tab was noise. Its room is kept, so a
+/// tab does not widen on hover. No negative margin here: with one the layout
+/// gives the whole tab the width of its padding.
+fn close_tab(ix: usize) -> Button {
+    Button::new(("close-tab", ix))
+        .icon(Icon::new(AppIcon::X))
+        .xsmall()
+        .ghost()
+        .tab_stop(false)
+        .size(look::CLOSE)
+        .invisible()
+        .group_hover(TAB_GROUP, |style| style.visible())
+}
+
 /// The tabs a group draws, by their index in the group.
 fn visible(group: &TabGroupContext, cx: &App) -> Vec<usize> {
     group.panels().iter().enumerate().filter(|(_, panel)| panel.visible(cx)).map(|(ix, _)| ix).collect()
@@ -450,21 +472,29 @@ impl GroupSkin {
         let drag = tab_drag(group, ix, cx);
         let menu_group = group.clone();
         let marker_kind = kind;
+        // A strip down a side takes the header's corner there.
+        let several = visible(group, cx).len() > 1;
         h_flex()
             .id(("group-header", group.node().as_u64()))
             .flex_none()
-            .h(BAR_HEIGHT)
-            .pl_1()
-            .gap_1()
+            .h(look::BAR)
+            .pl_1p5()
+            .gap_1p5()
             .items_center()
-            .bg(theme.tokens.tab_bar)
+            .bg(look::bar(cx))
+            .when(!several || strip.side != Side::Left, |row| row.rounded_tl(look::INNER_RADIUS))
+            .when(!several || strip.side != Side::Right, |row| row.rounded_tr(look::INNER_RADIUS))
             .border_b_1()
             .border_color(theme.border)
             .child(
                 Button::new("group-marker")
-                    .icon(Icon::new(icon))
+                    .icon(Icon::new(icon).text_color(theme.primary))
                     .xsmall()
                     .ghost()
+                    .size(look::MARKER)
+                    .rounded(look::RADIUS)
+                    .border_1()
+                    .border_color(theme.input)
                     .tab_stop(false)
                     .tooltip("Show another panel here")
                     .dropdown_menu(move |menu, _, _| match marker_kind {
@@ -478,9 +508,10 @@ impl GroupSkin {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_sm()
-                    .text_color(theme.tab_active_foreground)
-                    .child(title)
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.tab_foreground)
+                    .child(title.to_uppercase())
                     .when_some(drag, |this, drag| {
                         this.on_drag(drag, move |drag, offset, _, cx| {
                             cx.stop_propagation();
@@ -496,10 +527,9 @@ impl GroupSkin {
     }
 
     /// The group's service buttons, its menu and closing the panel shown, in
-    /// an area of their own at the right end of the bar: set off from the
-    /// tabs, never scrolled away with them and never covered by them.
+    /// an area of their own at the right end of the bar: beside the tabs,
+    /// never scrolled away with them and never covered by them.
     fn service_area(&self, group: &TabGroupContext, ix: usize, strip: Strip, cx: &App) -> Div {
-        let theme = cx.theme();
         let id = group.panels()[ix].panel_id(cx);
         let closable = group.is_panel_closable(id, cx);
         let (menu_group, close_group) = (group.clone(), group.clone());
@@ -508,9 +538,6 @@ impl GroupSkin {
             .px_1()
             .gap_0p5()
             .items_center()
-            .bg(theme.tokens.tab_bar)
-            .border_l_1()
-            .border_color(theme.border)
             .occlude()
             .child(
                 Button::new("group-menu")
@@ -544,28 +571,26 @@ impl GroupSkin {
         let shown = displayed(group, cx);
         let droppable = group.is_droppable();
         let count = group.panels().len();
-        let tabs: Vec<Tab> = visible
+        let total = visible.len();
+        let tabs: Vec<AnyElement> = visible
             .iter()
-            .map(|&ix| {
+            .enumerate()
+            .map(|(at, &ix)| {
                 let panel = &group.panels()[ix];
                 let (title, icon, kind) = identity(panel, cx);
-                let label = if strip.names() {
-                    h_flex()
-                        .gap_1p5()
-                        .items_center()
-                        .child(Icon::new(icon).small())
-                        .child(div().max_w(TAB_NAME_WIDTH).truncate().child(title.clone()))
-                        .into_any_element()
-                } else {
-                    Icon::new(icon).small().into_any_element()
-                };
                 let id = panel.panel_id(cx);
                 let closable = strip.names() && group.is_panel_closable(id, cx);
+                let selected = Some(ix) == shown;
                 let (select, close, pressed) = (group.clone(), group.clone(), self.pressed.clone());
-                Tab::new()
+                let tab = Tab::new(("tab", ix))
+                    .selected(selected)
+                    .accessibility_label(title.clone())
+                    .set_position(at + 1, total)
                     .group(TAB_GROUP)
-                    .child(label)
-                    .selected(Some(ix) == shown)
+                    .px_2()
+                    .gap_1p5()
+                    .child(Icon::new(icon).xsmall().text_color(cx.theme().primary))
+                    .when(strip.names(), |this| this.child(tab_name(title.clone())))
                     .on_click(move |_, window, cx| select.select_tab(ix, window, cx))
                     .on_mouse_down(MouseButton::Right, move |_, _, _| pressed.set(Some(ix)))
                     .when(!strip.names(), |this| {
@@ -573,69 +598,64 @@ impl GroupSkin {
                         this.tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
                     })
                     .when(closable, |this| {
-                        this.suffix(
-                            // Shown under the pointer only: the service area closes
-                            // the panel shown, and a cross on every tab was noise.
-                            // Its room is kept, so a tab does not widen on hover.
-                            Button::new(("close-tab", ix))
-                                .icon(Icon::new(AppIcon::X))
-                                .xsmall()
-                                .ghost()
-                                .tab_stop(false)
-                                .ml(-px(8.))
-                                .mr_1()
-                                .invisible()
-                                .group_hover(TAB_GROUP, |style| style.visible())
-                                .on_click(move |_, window, cx| {
-                                    cx.stop_propagation();
-                                    close.close(id, window, cx);
-                                }),
+                        this.pr_1().child(
+                            close_tab(ix).on_click(move |_, window, cx| {
+                                cx.stop_propagation();
+                                close.close(id, window, cx);
+                            }),
                         )
-                    })
-                    .map(|this| self.drag_and_drop(this, group, ix, kind, cx))
+                    });
+                self.drag_and_drop(look::tab_chip(tab, selected, cx), group, ix, kind, cx).into_any_element()
             })
             .collect();
         let pressed = self.pressed.clone();
         let menu_group = group.clone();
         let empty_group = group.clone();
         let node = group.node();
-        let bar = TabBar::new("tab-bar")
-            .track_scroll(&self.follow.scroll)
-            .children(tabs)
-            .last_empty_space(
-                div()
-                    .id("tab-bar-empty-space")
-                    .h_full()
-                    .flex_1()
-                    .min_w_16()
-                    .when(droppable, |this| {
-                        let item_group = empty_group.clone();
-                        this.drag_over::<DragPanel>(|this, _, _, cx| this.bg(cx.theme().tokens.drop_target))
-                            .on_drop(move |drag: &DragPanel, window, cx| {
-                                // Past its own last tab a panel takes the last slot;
-                                // one from elsewhere joins at the end.
-                                let ix = (drag.source() == node).then(|| count.saturating_sub(1));
-                                empty_group.drop_panel(drag.clone(), ix, false, window, cx);
-                            })
-                            .drag_over::<AnyDrag>(|this, _, _, cx| this.bg(cx.theme().tokens.drop_target))
-                            .on_drop(move |item: &AnyDrag, window, cx| item_group.drop_item(item.clone(), None, window, cx))
-                    }),
-            );
+        let bar = scrolled(&self.follow.scroll).children(tabs).child(
+            div()
+                .id("tab-bar-empty-space")
+                .h_full()
+                .flex_1()
+                .min_w_16()
+                .when(droppable, |this| {
+                    let item_group = empty_group.clone();
+                    this.drag_over::<DragPanel>(|this, _, _, cx| this.bg(cx.theme().tokens.drop_target))
+                        .on_drop(move |drag: &DragPanel, window, cx| {
+                            // Past its own last tab a panel takes the last slot;
+                            // one from elsewhere joins at the end.
+                            let ix = (drag.source() == node).then(|| count.saturating_sub(1));
+                            empty_group.drop_panel(drag.clone(), ix, false, window, cx);
+                        })
+                        .drag_over::<AnyDrag>(|this, _, _, cx| this.bg(cx.theme().tokens.drop_target))
+                        .on_drop(move |item: &AnyDrag, window, cx| item_group.drop_item(item.clone(), None, window, cx))
+                }),
+        );
         let scroll = self.follow.scroll.clone();
         let service = toolbar.then(|| {
             let ix = shown.unwrap_or(visible[0]);
-            self.service_area(group, ix, strip, cx).border_b_1()
+            self.service_area(group, ix, strip, cx)
         });
+        let top = strip.side == Side::Top;
         h_flex()
             .id(("group-tabs", node.as_u64()))
+            .flex_none()
             .w_full()
-            .items_stretch()
-            .child(div().flex_1().min_w_0().child(bar))
+            .h(look::BAR)
+            .items_center()
+            .pl_1()
+            .bg(look::bar(cx))
+            .border_color(cx.theme().border)
+            .map(|this| match top {
+                true => this.border_b_1().rounded_t(look::INNER_RADIUS),
+                false => this.border_t_1().rounded_b(look::INNER_RADIUS),
+            })
+            .child(bar)
             .children(service)
-            // The kit's strip scrolls only along its own axis, so an ordinary
-            // wheel did nothing over it and tabs past the edge could not be
-            // reached. Turned vertically, the wheel moves the strip sideways;
-            // a sideways turn (or Shift) is the kit's to handle, and is left to it.
+            // The strip scrolls only along its own axis, so an ordinary wheel
+            // did nothing over it and tabs past the edge could not be reached.
+            // Turned vertically, the wheel moves the strip sideways; a sideways
+            // turn (or Shift) is GPUI's to handle, and is left to it.
             .on_scroll_wheel(move |event, window, _| {
                 let delta = event.delta.pixel_delta(window.line_height());
                 if !delta.x.is_zero() || delta.y.is_zero() {
@@ -665,8 +685,6 @@ impl GroupSkin {
         let count = group.panels().len();
         let node = group.node();
         let left = strip.side == Side::Left;
-        let (tab_active, tab_bar, border, primary) = (theme.tokens.tab_active, theme.tokens.tab_bar, theme.border, theme.primary);
-        let (active_text, text, hover) = (theme.tab_active_foreground, theme.tab_foreground, theme.list_hover);
         let tabs: Vec<AnyElement> = visible
             .iter()
             .map(|&ix| {
@@ -676,24 +694,10 @@ impl GroupSkin {
                 let (select, pressed) = (group.clone(), self.pressed.clone());
                 let tab = h_flex()
                     .id(("side-tab", ix))
-                    .flex_none()
-                    .h(px(30.))
                     .w_full()
-                    .px_2()
                     .gap_1p5()
-                    .items_center()
-                    .cursor_pointer()
-                    .text_sm()
-                    .map(|this| {
-                        // The active tab is marked on the edge that faces the content.
-                        let this = if left { this.border_r_2() } else { this.border_l_2() };
-                        if selected {
-                            this.bg(tab_active).text_color(active_text).border_color(primary)
-                        } else {
-                            this.text_color(text).border_color(gpui_kit::transparent_black()).hover(move |s| s.bg(hover))
-                        }
-                    })
-                    .child(Icon::new(icon).small())
+                    .map(|this| if strip.names() { this.px_2() } else { this.justify_center() })
+                    .child(Icon::new(icon).xsmall().text_color(theme.primary))
                     .when(strip.names(), |this| this.child(div().min_w_0().truncate().child(title.clone())))
                     .when(!strip.names(), |this| {
                         let title = title.clone();
@@ -701,7 +705,7 @@ impl GroupSkin {
                     })
                     .on_click(move |_, window, cx| select.select_tab(ix, window, cx))
                     .on_mouse_down(MouseButton::Right, move |_, _, _| pressed.set(Some(ix)));
-                self.drag_and_drop(tab, group, ix, kind, cx).into_any_element()
+                self.drag_and_drop(look::tab_chip(tab, selected, cx), group, ix, kind, cx).into_any_element()
             })
             .collect();
         let pressed = self.pressed.clone();
@@ -711,10 +715,15 @@ impl GroupSkin {
             .id(("group-tabs", node.as_u64()))
             .flex_none()
             .h_full()
-            .map(|this| if left { this.border_r_1() } else { this.border_l_1() })
+            .map(|this| match left {
+                true => this.border_r_1().rounded_l(look::INNER_RADIUS),
+                false => this.border_l_1().rounded_r(look::INNER_RADIUS),
+            })
             .w(strip.width())
-            .bg(tab_bar)
-            .border_color(border)
+            .p_1()
+            .gap_1()
+            .bg(look::bar(cx))
+            .border_color(theme.border)
             .overflow_y_scroll()
             .track_scroll(&self.follow.scroll)
             .children(tabs)
@@ -777,9 +786,7 @@ impl TabGroupRenderer for GroupSkin {
     fn frame(&self, group: &TabGroupContext, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         self.group.replace(Some(group.clone()));
         // Positioned, so a strip down a side or along the bottom is laid over it.
-        self.kit
-            .frame(group, window, cx)
-            .relative()
+        look::card(self.kit.frame(group, window, cx), cx)
             // Ctrl changes what a drop does; the target says so at once, not at
             // the next move of the pointer.
             .on_modifiers_changed(|_, window, cx| {
@@ -804,9 +811,9 @@ impl TabGroupRenderer for GroupSkin {
         let strip = self.strip(group);
         match strip.side {
             Side::Top => frame,
-            Side::Bottom => frame.mt(BAR_HEIGHT).mb(BAR_HEIGHT),
-            Side::Left => frame.mt(BAR_HEIGHT).ml(strip.width()),
-            Side::Right => frame.mt(BAR_HEIGHT).mr(strip.width()),
+            Side::Bottom => frame.mt(look::BAR).mb(look::BAR),
+            Side::Left => frame.mt(look::BAR).ml(strip.width()),
+            Side::Right => frame.mt(look::BAR).mr(strip.width()),
         }
     }
 
@@ -829,21 +836,19 @@ impl TabGroupRenderer for GroupSkin {
                 // after, keeps them.
                 let active = displayed(group, cx).unwrap_or(shown[0]);
                 let header = self.header(group, active, cx);
-                let overlay = div().absolute().top_0().left_0().right_0().bottom_0();
+                let overlay = div()
+                    .absolute()
+                    .top(look::CARD_INSET)
+                    .left(look::CARD_INSET)
+                    .right(look::CARD_INSET)
+                    .bottom(look::CARD_INSET);
                 match strip.side {
                     Side::Bottom => overlay
                         .flex()
                         .flex_col()
                         .child(header)
                         .child(div().flex_1())
-                        .child(
-                            div()
-                                .flex_none()
-                                .h(BAR_HEIGHT)
-                                .border_t_1()
-                                .border_color(cx.theme().border)
-                                .child(self.across(group, &shown, strip, false, cx)),
-                        )
+                        .child(self.across(group, &shown, strip, false, cx))
                         .into_any_element(),
                     side => {
                         let column = v_flex().flex_1().min_w_0().child(header).child(div().flex_1());
@@ -857,7 +862,28 @@ impl TabGroupRenderer for GroupSkin {
     }
 
     fn render_active_panel(&self, panel: AnyView, group: &TabGroupContext, window: &mut Window, cx: &mut App) -> AnyElement {
-        self.kit.render_active_panel(panel, group, window, cx)
+        let content = self.kit.render_active_panel(panel, group, window, cx);
+        if group.is_collapsed() {
+            return content;
+        }
+        // A strip along the bottom or down a side stands between the content
+        // and the card's corners there.
+        let side = if visible(group, cx).len() < 2 { Side::Top } else { self.strip(group).side };
+        let (left, right) = match side {
+            Side::Top => (true, true),
+            Side::Bottom => (false, false),
+            Side::Left => (false, true),
+            Side::Right => (true, false),
+        };
+        div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(content)
+            .child(look::lower_corners(left, right, cx))
+            .into_any_element()
     }
 
     /// The target under a dragged panel. It is drawn over the content while
@@ -1027,13 +1053,13 @@ impl Render for PanelDrag {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         div()
-            .px_2()
+            .px_2p5()
             .py_1()
-            .rounded_md()
+            .rounded(look::INNER_RADIUS)
             .border_1()
-            .border_color(theme.border)
+            .border_color(theme.primary)
             .bg(theme.popover)
-            .opacity(0.85)
+            .text_xs()
             .child(match self.0 {
                 Some(kind) => crate::panel::tab_title(kind).into_any_element(),
                 None => "Panel".into_any_element(),
@@ -1121,15 +1147,14 @@ mod tests {
 mod following {
     use std::rc::Rc;
 
-    use gpui_kit::component::Selectable as _;
-    use gpui_kit::component::tab::{Tab, TabBar};
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{
-        AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, Window, WindowBounds, WindowOptions,
-        div, point, px, size,
+        AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, ScrollHandle, Styled as _, TestAppContext,
+        Window, WindowBounds, WindowOptions, base::Tab, div, point, px, size,
     };
 
-    use super::FollowShown;
+    use super::{FollowShown, close_tab, scrolled, tab_name};
+    use crate::look;
 
     const TABS: usize = 8;
 
@@ -1139,12 +1164,54 @@ mod following {
     impl Render for Strip {
         fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             self.0.follow(TABS - 1, Some(TABS - 1), window);
-            div().w(px(240.)).child(
-                TabBar::new("tabs")
-                    .track_scroll(&self.0.scroll)
-                    .children((0..TABS).map(|ix| Tab::new().child(format!("Panel number {ix}")).selected(ix == TABS - 1))),
-            )
+            let tabs = (0..TABS).map(|ix| div().flex_none().child(format!("Panel number {ix}")));
+            div().w(px(240.)).h(px(30.)).flex().child(scrolled(&self.0.scroll).children(tabs))
         }
+    }
+
+    /// The same tabs twice: as a strip draws them, and of boxes nothing may shrink.
+    struct Names([ScrollHandle; 2]);
+
+    const NAMES: [&str; 4] = ["Decompiler", "Cross-references", "Hex", "Disassembly"];
+
+    impl Render for Names {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let strip = |scroll: &ScrollHandle, drawn: bool| {
+                let tabs: Vec<_> = NAMES
+                    .iter()
+                    .enumerate()
+                    .map(|(ix, title)| {
+                        let tab = Tab::new(("tab", ix)).pl_2().pr_1().gap_1p5();
+                        let tab = match drawn {
+                            true => tab.child(tab_name((*title).into())).child(close_tab(ix)),
+                            false => tab.child(div().flex_none().child(*title)).child(div().flex_none().size(look::CLOSE)),
+                        };
+                        look::tab_chip(tab, ix == 0, cx)
+                    })
+                    .collect();
+                div().w(px(700.)).h(px(30.)).flex().child(scrolled(scroll).children(tabs))
+            };
+            div().child(strip(&self.0[0], true)).child(strip(&self.0[1], false))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_tab_is_as_wide_as_its_name(cx: &mut TestAppContext) {
+        let scrolls: [ScrollHandle; 2] = Default::default();
+        let window = cx.update(|cx| {
+            gpui_kit::init(cx);
+            let bounds = Bounds { origin: point(px(0.), px(0.)), size: size(px(740.), px(120.)) };
+            let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
+            let scrolls = scrolls.clone();
+            gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Names(scrolls))).expect("a test window").0
+        });
+        cx.update_window(window, |_, window, cx| window.render_frame(cx)).expect("the window is open");
+        let widths = |scroll: &ScrollHandle| -> Vec<_> {
+            (0..NAMES.len()).map(|ix| scroll.bounds_for_item(ix).expect("the tab was laid out").size.width).collect()
+        };
+        let [drawn, whole] = [widths(&scrolls[0]), widths(&scrolls[1])];
+        assert!(whole.iter().all(|w| *w > px(40.)), "the premise: a name takes room ({whole:?})");
+        assert_eq!(drawn, whole);
     }
 
     /// As a group drawn anew after a layout is restored: its first frames.

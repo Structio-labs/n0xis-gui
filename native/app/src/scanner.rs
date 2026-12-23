@@ -11,7 +11,7 @@
 use std::ops::Range;
 use std::path::PathBuf;
 
-use gpui_kit::base::{Disableable as _, Selectable as _};
+use gpui_kit::base::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
@@ -22,6 +22,7 @@ use n0xis_client::{
     ClientError, EngineCommand, ListProcesses, MemoryMap, Narrow, ProcessInfo, SCAN_TYPES, ScanFilter, ScanResult, ScanValue,
 };
 
+use crate::look;
 use crate::assets::AppIcon;
 use crate::layout::PanelKind;
 use crate::panel::{dock_panel, header, message};
@@ -217,6 +218,7 @@ impl ScannerView {
             .text_xs()
             .cursor_pointer()
             .when(selected, |r| r.bg(theme.list_active))
+            .rounded(look::RADIUS)
             .when(!selected, |r| r.hover(|s| s.bg(theme.list_hover)))
             .child(div().flex_1().min_w_0().truncate().child(p.name.clone()))
             .child(div().font_family(theme.mono_font_family.clone()).text_color(theme.muted_foreground).child(p.pid.to_string()))
@@ -251,11 +253,7 @@ impl ScannerView {
         let theme = cx.theme();
         let can_narrow = self.last_saved.is_some() && !matches!(self.result, Load::Loading);
         let types = h_flex().gap_1().flex_wrap().children(SCAN_TYPES.into_iter().map(|t| {
-            Button::new(SharedString::from(format!("scan-type-{t}")))
-                .label(t)
-                .xsmall()
-                .ghost()
-                .selected(self.value_type == t)
+            look::pill(Button::new(SharedString::from(format!("scan-type-{t}"))).label(t), self.value_type == t, cx)
                 .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
                     view.value_type = t;
                     cx.notify();
@@ -308,6 +306,7 @@ impl Render for ScannerView {
                 cx.processor(|view, range: Range<usize>, _window, cx| range.map(|row| view.render_process(row, cx)).collect::<Vec<_>>()),
             )
             .track_scroll(&self.process_scroll)
+            .px_1p5()
             .size_full()
             .into_any_element(),
         };
@@ -341,6 +340,7 @@ impl Render for ScannerView {
                             cx.processor(|view, range: Range<usize>, _window, cx| range.map(|row| view.render_match(row, cx)).collect::<Vec<_>>()),
                         )
                         .track_scroll(&self.result_scroll)
+                        .px_1p5()
                         .flex_1(),
                     )
                     .into_any_element()

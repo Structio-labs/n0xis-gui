@@ -12,9 +12,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::base::Selectable as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, input, v_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, h_flex, input, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::Icon;
@@ -24,6 +23,7 @@ use n0xis_client::{ClientError, DecompStyle, Decompile, Disassemble, Engine, Fun
 use crate::assets::AppIcon;
 use crate::context;
 use crate::layout::{PanelKind, Views};
+use crate::look;
 use crate::nav::{Location, Navigate, hex, parse_va};
 use crate::panel::{dock_panel, header, message};
 
@@ -619,11 +619,7 @@ impl Render for LinearView {
         let theme_border = cx.theme().border;
         let mut bar = header("Linear listing", cx);
         bar = bar.children(modes.into_iter().map(|(mode, label)| {
-            Button::new(SharedString::from(format!("linear-{label}")))
-                .label(label)
-                .xsmall()
-                .ghost()
-                .selected(self.mode == mode)
+            look::pill(Button::new(SharedString::from(format!("linear-{label}"))).label(label), self.mode == mode, cx)
                 .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.set_mode(mode, cx)))
         }));
         let body = if self.engine.is_none() {

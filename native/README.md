@@ -62,7 +62,14 @@ group header has a close button, and the marker at the header's left puts anothe
 the shown one's place. The arrangement, tab sides included, is saved to
 `~/.config/n0xis/ui-layout.json`, with layout undo/redo on Ctrl+Shift+Z / Ctrl+Shift+Y and
 Window ▸ Reset Layout. The dock's behaviour is GPUI Kit's; its tab groups are drawn by
-`app/src/skin.rs` through the renderer the dock lets an application supply.
+`app/src/skin.rs` through the renderer the dock lets an application supply. A saved panel
+this build does not have is left out when the layout is read, and named in a notice.
+
+Look: the Tauri build's. Each tab group is a card with round corners on a darker window, a
+tab is a chip outlined in the accent colour when it is shown, and a divider shows its line
+under the pointer. The sizes and shapes are in one file, `app/src/look.rs`; the colours are
+in the themes; every icon has a name in `app/src/assets.rs`, so a set can be replaced
+without touching a view.
 
 Panels. Every one is an ordinary widget: View ▸ Panels opens it (back in the group it
 belongs with), and it can be closed, moved and opened again without losing what it holds.

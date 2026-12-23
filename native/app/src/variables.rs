@@ -17,6 +17,7 @@ use n0xis_client::{Variable, VariableKind};
 use crate::assets::AppIcon;
 use crate::decompiler::{DecompilerView, EditVariable, VariableIntent};
 use crate::layout::PanelKind;
+use crate::look;
 use crate::panel::{dock_panel, header, message, mono};
 
 const ROW_HEIGHT: Pixels = px(26.);
@@ -61,6 +62,7 @@ impl VariablesView {
             .px_2()
             .gap_2()
             .text_sm()
+            .rounded(look::RADIUS)
             .hover(|s| s.bg(theme.list_hover))
             .child(div().w(px(48.)).flex_none().text_xs().text_color(theme.muted_foreground).child(kind))
             .child(mono(variable.name.clone(), cx).flex_1().min_w_0().truncate())
@@ -118,6 +120,7 @@ impl Render for VariablesView {
                 }),
             )
             .track_scroll(&self.scroll)
+            .px_1p5()
             .flex_1()
             .into_any_element(),
         };

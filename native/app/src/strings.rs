@@ -17,8 +17,9 @@ use n0xis_client::{ClientError, Engine, ImageString, ListStrings, StringEncoding
 use crate::assets::AppIcon;
 use crate::context;
 use crate::layout::PanelKind;
+use crate::look;
 use crate::nav::{Navigate, parse_va};
-use crate::panel::{dock_panel, header, message};
+use crate::panel::{dock_panel, message};
 
 /// Strings asked for at once.
 const PAGE: u32 = 500;
@@ -182,6 +183,7 @@ impl StringsView {
         let Some(va) = va else { return row.into_any_element() };
         row = row
             .cursor_pointer()
+            .rounded(look::RADIUS)
             .hover(|style| style.bg(theme.list_hover))
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(Navigate(va))));
         row.context_menu(move |menu, _, _| {
@@ -219,6 +221,7 @@ impl Render for StringsView {
                 cx.processor(|this, range: Range<usize>, _, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
             )
             .track_scroll(&self.scroll)
+            .px_1p5()
             .size_full()
             .into_any_element(),
         };
@@ -226,7 +229,6 @@ impl Render for StringsView {
         v_flex()
             .size_full()
             .track_focus(&self.focus_handle)
-            .child(header("Strings", cx))
             .child(div().px_2().py_2().child(Input::new(&self.filter).small().prefix(Icon::new(AppIcon::Search).small())))
             .child(div().flex_1().min_h_0().child(body))
             .child(div().px_2().py_1().border_t_1().border_color(theme.border).text_xs().text_color(theme.muted_foreground).child(self.summary()))

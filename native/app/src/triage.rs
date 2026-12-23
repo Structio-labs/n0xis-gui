@@ -17,8 +17,9 @@ use n0xis_client::{Engine, Export, Profile, ProfileReport};
 use crate::assets::AppIcon;
 use crate::context;
 use crate::layout::PanelKind;
+use crate::look;
 use crate::nav::{Navigate, parse_va};
-use crate::panel::{dock_panel, header, message, mono};
+use crate::panel::{dock_panel, message, mono};
 
 const ROW_HEIGHT: Pixels = px(22.);
 
@@ -157,6 +158,7 @@ impl TriageView {
             )
             .when_some(go, |r, va| {
                 r.cursor_pointer()
+                    .rounded(look::RADIUS)
                     .hover(|s| s.bg(theme.list_hover))
                     .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(Navigate(va))))
             });
@@ -289,6 +291,7 @@ impl Render for TriageView {
                             }),
                         )
                         .track_scroll(&self.scroll)
+                        .px_1p5()
                         .flex_1(),
                     )
                     .into_any_element()
@@ -297,7 +300,6 @@ impl Render for TriageView {
         v_flex()
             .size_full()
             .track_focus(&self.focus_handle)
-            .child(header("Triage", cx))
             .child(div().flex_1().min_h_0().child(body))
     }
 }

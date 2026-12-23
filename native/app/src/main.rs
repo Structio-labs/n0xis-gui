@@ -20,6 +20,7 @@ mod hex;
 mod keymap;
 mod layout;
 mod linear;
+mod look;
 mod menus;
 mod nav;
 mod next_start;

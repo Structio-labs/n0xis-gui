@@ -21,7 +21,8 @@ use n0xis_client::{
 
 use crate::assets::AppIcon;
 use crate::layout::PanelKind;
-use crate::panel::{dock_panel, header, message};
+use crate::look;
+use crate::panel::{dock_panel, message};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum Selected {
@@ -322,6 +323,7 @@ impl TypesView {
                 .gap_2()
                 .text_xs()
                 .cursor_pointer()
+                .rounded(look::RADIUS)
                 .when(selected, |r| r.bg(active))
                 .when(!selected, |r| r.hover(|s| s.bg(hover)))
                 .child(div().w(px(42.)).flex_none().text_color(muted).child(kind))
@@ -339,7 +341,7 @@ impl TypesView {
                     move |menu, _, _| type_menu(menu, &view, &sel, &name, kind)
                 })
         };
-        let mut list = v_flex().id("type-list").w(px(200.)).flex_none().h_full().overflow_y_scroll().border_r_1().border_color(border);
+        let mut list = v_flex().id("type-list").p_1p5().w(px(200.)).flex_none().h_full().overflow_y_scroll().border_r_1().border_color(border);
         for (ix, s) in lib.structs.iter().enumerate() {
             list = list.child(item(s.name.clone(), "struct", Selected::Struct(s.name.clone()), ix, cx));
         }
@@ -482,7 +484,6 @@ impl Render for TypesView {
         v_flex()
             .size_full()
             .track_focus(&self.focus_handle)
-            .child(header("Types", cx))
             .when(self.engine.is_some(), |v| v.child(create))
             .children(note)
             .child(div().flex_1().min_h_0().child(body))

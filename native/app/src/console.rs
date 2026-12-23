@@ -18,7 +18,7 @@ use n0xis_client::{ClientError, Engine};
 
 use crate::assets::AppIcon;
 use crate::layout::PanelKind;
-use crate::panel::{clip, dock_panel, header, message};
+use crate::panel::{clip, dock_panel, message};
 
 gpui_kit::actions!(console, [HistoryPrevious, HistoryNext]);
 
@@ -224,6 +224,7 @@ impl Render for ConsoleView {
                 .size_full()
                 .overflow_y_scroll()
                 .track_scroll(&self.scroll)
+                .px_1p5()
                 .children(entries)
                 .into_any_element()
         };
@@ -233,7 +234,6 @@ impl Render for ConsoleView {
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::on_history_previous))
             .on_action(cx.listener(Self::on_history_next))
-            .child(header("Console", cx))
             .child(div().flex_1().min_h_0().child(log))
             .child(
                 div()

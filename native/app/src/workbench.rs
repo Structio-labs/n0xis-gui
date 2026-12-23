@@ -11,7 +11,6 @@ use gpui_kit::base::Placement;
 use gpui_kit::base::dock::{DockPlacement, InsertTarget, NodeId, PaneRef, PanelId};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::base::Selectable as _;
 use gpui_kit::component::dock::{AnyDrag, DockArea, DockEvent};
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::menu::{AppMenuBar, ContextMenuExt as _, DropdownMenu as _};
@@ -33,6 +32,7 @@ use crate::hex::HexView;
 use crate::strings::StringsView;
 use crate::linear::LinearView;
 use crate::assets::AppIcon;
+use crate::look;
 use crate::layout::{self, Arrangement, History, PanelKind, ReplacePanel, SavedWorkspaces, ShowPanel, SwitchWorkspace, Views, Workspace};
 use crate::nav::{Location, NavHistory, Navigate, Point, hex, parse_va};
 use crate::next_start;
@@ -1472,22 +1472,56 @@ impl Workbench {
 
     /// One strip: the menus, then the open target. On Linux it also carries
     /// the window controls, since the window draws its own frame.
-    fn render_title_bar(&self) -> impl IntoElement {
+    fn render_title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         // The open target, as a button with what can be done to it (the Tauri
         // build's target chip).
+        let theme = cx.theme();
+        let (chip, edge) = (theme.secondary, theme.border);
         let target = self.target.as_ref().map(|t| t.path.display().to_string()).map(|path| {
             let copied = path.clone();
-            Button::new("target-chip").xsmall().ghost().label(path).dropdown_menu(move |menu, _, _| {
-                let menu = menu
-                    .menu_with_icon("Open Another…", Icon::new(AppIcon::Open), Box::new(Open))
-                    .menu_with_icon("Close Target", Icon::new(AppIcon::X), Box::new(CloseTarget))
-                    .separator()
-                    .menu_with_icon("Show Triage", Icon::new(PanelKind::Triage.icon()), Box::new(ShowPanel(PanelKind::Triage.name().into())))
-                    .separator();
-                crate::context::copy(menu, "Copy Path", copied.clone())
-            })
+            Button::new("target-chip")
+                .xsmall()
+                .ghost()
+                .icon(AppIcon::Target)
+                .label(path)
+                .h(rems(1.625))
+                .px_2p5()
+                .rounded(look::RADIUS)
+                .border_1()
+                .border_color(edge)
+                .bg(chip)
+                .dropdown_menu(move |menu, _, _| {
+                    let menu = menu
+                        .menu_with_icon("Open Another…", Icon::new(AppIcon::Open), Box::new(Open))
+                        .menu_with_icon("Close Target", Icon::new(AppIcon::X), Box::new(CloseTarget))
+                        .separator()
+                        .menu_with_icon("Show Triage", Icon::new(PanelKind::Triage.icon()), Box::new(ShowPanel(PanelKind::Triage.name().into())))
+                        .separator();
+                    crate::context::copy(menu, "Copy Path", copied.clone())
+                })
         });
-        TitleBar::new().child(h_flex().gap_3().min_w_0().child(self.menu_bar.clone()).children(target))
+        let tool = |id: &'static str, icon: AppIcon, says: &'static str| Button::new(id).small().ghost().icon(icon).tooltip(says);
+        // The two ends take equal room, so the target stands in the middle.
+        TitleBar::new()
+            .h(look::TITLE)
+            .pl_2()
+            .child(h_flex().flex_1().min_w_0().gap_2().child(look::mark(cx)).child(self.menu_bar.clone()))
+            .children(target)
+            .child(
+                h_flex()
+                    .flex_1()
+                    .justify_end()
+                    .gap_0p5()
+                    .pr_2()
+                    .child(
+                        tool("title-palette", AppIcon::Search, "Command palette")
+                            .on_click(|_, window, cx| window.dispatch_action(Box::new(CommandPalette), cx)),
+                    )
+                    .child(
+                        tool("title-settings", AppIcon::SettingsSliders, "Settings")
+                            .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenSettings), cx)),
+                    ),
+            )
     }
 
     /// What the dock area shows with no panel in the workspace: a way back.
@@ -1530,22 +1564,30 @@ impl Workbench {
     /// The workspaces, the widget palette, and layout undo and redo.
     fn render_workspace_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        h_flex()
-            .px_2()
-            .py_0p5()
-            .gap_1()
-            .border_b_1()
-            .border_color(theme.border)
-            .children(Workspace::ALL.into_iter().map(|w| {
-                Button::new(SharedString::from(format!("workspace-{}", w.name())))
-                    .xsmall()
-                    .ghost()
+        let (line, accent, live) = (theme.border, theme.primary, theme.warning);
+        let tabs: Vec<_> = Workspace::ALL
+            .into_iter()
+            .map(|w| {
+                let tab = gpui_kit::base::Tab::new(SharedString::from(format!("workspace-{}", w.name())))
                     .selected(w == self.workspace)
-                    .label(w.title())
-                    .on_click(cx.listener(move |wb, _: &ClickEvent, window, cx| wb.switch_workspace(w, window, cx)))
-            }))
-            .child(div().flex_1())
+                    .accessibility_label(w.title())
+                    .child(w.title())
+                    .on_click(cx.listener(move |wb, _: &ClickEvent, window, cx| wb.switch_workspace(w, window, cx)));
+                look::workspace_tab(tab, w == self.workspace, if w == Workspace::Dynamic { live } else { accent }, cx)
+            })
+            .collect();
+        h_flex()
+            .relative()
+            .flex_none()
+            .h(look::WORKSPACES)
+            .px_2()
+            .gap_0p5()
+            // Drawn first, so the tab shown covers its part of the line.
+            .child(div().absolute().bottom_0().left_0().right_0().h(px(1.)).bg(line))
+            .child(gpui_kit::base::Tabs::new("workspaces").h_full().flex().items_end().gap_0p5().children(tabs))
+            .child(div().w_2())
             .child(widget_palette())
+            .child(div().flex_1())
             .child(
                 Button::new("layout-undo")
                     .xsmall()
@@ -1605,8 +1647,19 @@ impl Workbench {
             let color = if matches!(state, AnalysisState::Failed(_)) { theme.warning } else { theme.muted_foreground };
             div().text_xs().text_color(color).truncate().child(analysis_text(state))
         });
+        // What the engine is doing: a dot in the colour of its state, then words.
+        // A fault keeps its colour in the words too.
+        let quiet = matches!(self.engine_status, None | Some(EngineStatus::Starting | EngineStatus::Ready { .. } | EngineStatus::Stopped));
+        let words = if quiet { theme.muted_foreground } else { color };
+        let engine = h_flex()
+            .gap_1p5()
+            .min_w_0()
+            .child(div().flex_none().size(px(6.)).rounded_full().bg(color))
+            .child(div().text_xs().text_color(words).truncate().child(text));
         StatusBar::new()
-            .left(h_flex().gap_3().min_w_0().child(div().text_xs().text_color(color).truncate().child(text)).children(analysis))
+            .h(look::STATUS)
+            .px_3()
+            .left(h_flex().gap_4().min_w_0().child(engine).children(analysis))
             .right(div().text_xs().text_color(theme.muted_foreground).child(selection))
     }
 
@@ -1828,7 +1881,7 @@ impl Render for Workbench {
             )
             .bg(background)
             .text_color(foreground)
-            .child(self.render_title_bar())
+            .child(self.render_title_bar(cx))
             .children((self.target.is_some() || self.dock_shown).then(|| self.render_workspace_bar(cx)))
             .child(div().flex_1().min_h_0().flex().child(main))
             .child(self.render_status_bar(cx))

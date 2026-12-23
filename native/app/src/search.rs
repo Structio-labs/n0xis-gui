@@ -7,8 +7,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use gpui_kit::base::Selectable as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -18,8 +17,9 @@ use n0xis_client::{Engine, Find, FindMatch, FindQuery, FindResult};
 use crate::assets::AppIcon;
 use crate::context;
 use crate::layout::{PanelKind, Views};
+use crate::look;
 use crate::nav::{Location, Navigate, parse_va};
-use crate::panel::{dock_panel, header, message};
+use crate::panel::{dock_panel, message};
 
 /// The most matches asked for at once; the engine says when there are more.
 pub const MATCH_LIMIT: u32 = 300;
@@ -177,6 +177,7 @@ impl SearchView {
         let Some(va) = va else { return row.into_any_element() };
         row = row
             .cursor_pointer()
+            .rounded(look::RADIUS)
             .hover(|s| s.bg(theme.list_hover))
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(Navigate(va))));
         row.context_menu(move |menu, _, _| context::address(menu, title.clone(), va, Some(PanelKind::Find))).into_any_element()
@@ -198,11 +199,7 @@ impl SearchView {
 impl Render for SearchView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let modes = h_flex().gap_1().children(Mode::ALL.into_iter().map(|mode| {
-            Button::new(SharedString::from(format!("find-mode-{}", mode.label())))
-                .label(mode.label())
-                .xsmall()
-                .ghost()
-                .selected(self.mode == mode)
+            look::pill(Button::new(SharedString::from(format!("find-mode-{}", mode.label()))).label(mode.label()), self.mode == mode, cx)
                 .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| view.set_mode(mode, window, cx)))
         }));
         let controls = v_flex()
@@ -237,6 +234,7 @@ impl Render for SearchView {
                 cx.processor(|this, range: Range<usize>, _window, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
             )
             .track_scroll(&self.scroll)
+            .px_1p5()
             .size_full()
             .into_any_element(),
         };
@@ -244,7 +242,6 @@ impl Render for SearchView {
         v_flex()
             .size_full()
             .track_focus(&self.focus_handle)
-            .child(header("Find in image", cx))
             .child(controls)
             .child(div().flex_1().min_h_0().child(body))
             .child(div().px_2().py_1().border_t_1().border_color(theme.border).text_xs().text_color(theme.muted_foreground).child(self.summary()))

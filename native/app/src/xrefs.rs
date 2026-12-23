@@ -16,6 +16,7 @@ use n0xis_client::{BuildCfg, CallSite, ClientError, Engine, Xref, XrefsTo};
 
 use crate::context;
 use crate::layout::{PanelKind, Views};
+use crate::look;
 use crate::nav::{Location, Navigate, hex, parse_va};
 use crate::panel::{dock_panel, header, message};
 
@@ -282,6 +283,7 @@ impl XrefsView {
                     .child(mono(r.text.clone()).flex_1().min_w_0().truncate().text_color(theme.muted_foreground))
                     .when_some(from, |row, va| {
                         row.cursor_pointer()
+                            .rounded(look::RADIUS)
                             .hover(|s| s.bg(theme.list_hover))
                             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(Navigate(va))))
                     });
@@ -314,6 +316,7 @@ impl XrefsView {
                     .child(div().flex_1().min_w_0().truncate().child(name))
                     .when_some(go, |row, va| {
                         row.cursor_pointer()
+                            .rounded(look::RADIUS)
                             .hover(|s| s.bg(theme.list_hover))
                             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(Navigate(va))))
                     });
@@ -362,6 +365,7 @@ impl Render for XrefsView {
                 cx.processor(|this, range: Range<usize>, _window, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
             )
             .track_scroll(&self.scroll)
+            .px_1p5()
             .size_full()
             .into_any_element()
         };

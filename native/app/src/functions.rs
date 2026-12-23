@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use n0xis_client::{ClientError, DiscoverFunctions, Engine, FunctionEntry};
@@ -17,6 +17,7 @@ use n0xis_client::{ClientError, DiscoverFunctions, Engine, FunctionEntry};
 use crate::assets::AppIcon;
 use crate::context;
 use crate::layout::PanelKind;
+use crate::look;
 use crate::nav::parse_va;
 use crate::panel::dock_panel;
 
@@ -422,15 +423,9 @@ impl FunctionList {
         let selected = self.selected.as_deref() == Some(entry.va.as_str());
         let unnamed = entry.name.starts_with("sub_");
         let (name, start) = (entry.name.clone(), parse_va(&entry.va));
-        let row = h_flex()
-            .id(ElementId::Name(entry.va.clone().into()))
-            .w_full()
-            .h(ROW_HEIGHT)
-            .px_2()
-            .gap_2()
+        let at = if selected { theme.primary } else { theme.muted_foreground };
+        let row = look::row(ElementId::Name(entry.va.clone().into()), ROW_HEIGHT, selected, cx)
             .text_sm()
-            .when(selected, |row| row.bg(theme.list_active))
-            .when(!selected, |row| row.hover(|s| s.bg(theme.list_hover)))
             .child(
                 div()
                     .flex_1()
@@ -444,7 +439,7 @@ impl FunctionList {
                     .flex_none()
                     .font_family(theme.mono_font_family.clone())
                     .text_xs()
-                    .text_color(theme.muted_foreground)
+                    .text_color(at)
                     .child(entry.va.clone()),
             )
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.select(entry.clone(), cx)));
@@ -503,6 +498,7 @@ impl Render for FunctionList {
                     }),
                 )
                 .track_scroll(&self.scroll)
+                .px_1p5()
                 .flex_1(),
             )
             .child(

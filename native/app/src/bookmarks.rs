@@ -14,8 +14,9 @@ use n0xis_client::{AnnotationRecord, Engine, ListAnnotations};
 
 use crate::context;
 use crate::layout::{PanelKind, Views};
+use crate::look;
 use crate::nav::{Location, Navigate, parse_va};
-use crate::panel::{dock_panel, header, message};
+use crate::panel::{dock_panel, message};
 
 const ROW_HEIGHT: Pixels = px(24.);
 
@@ -148,6 +149,7 @@ impl BookmarksView {
                 let Some(va) = va else { return row.into_any_element() };
                 row = row
                     .cursor_pointer()
+                    .rounded(look::RADIUS)
                     .hover(|s| s.bg(theme.list_hover))
                     .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(Navigate(va))));
                 row.context_menu(move |menu, _, _| context::address(menu, menu_title.clone(), va, Some(PanelKind::Bookmarks)))
@@ -172,13 +174,13 @@ impl Render for BookmarksView {
                 cx.processor(|this, range: Range<usize>, _window, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
             )
             .track_scroll(&self.scroll)
+            .px_1p5()
             .size_full()
             .into_any_element(),
         };
         v_flex()
             .size_full()
             .track_focus(&self.focus_handle)
-            .child(header("Bookmarks", cx))
             .child(div().flex_1().min_h_0().child(body))
     }
 }
