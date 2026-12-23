@@ -28,7 +28,7 @@ over the existing `n0xis` engine.
 
 - Frameless custom window (own title bar, drag regions, min/max/close wired to the OS window).
 - **Everything is a widget — no privileged core.** Functions, Decompiler, Disassembly, CFG graph,
-  Registers, Watchpoints, Memory scanner, Live memory, Watchlist, Copilot, Details, Output … are
+  Registers, Watchpoints, Memory scanner, Live memory, Watchlist, Details, Output … are
   all dock widgets from one catalog. The **Decompile / Static / Graph / Dynamic** workspaces are
   just *default dock layouts* over that catalog ([`app.js`](ui/app.js) `DEFAULT_LAYOUTS`), so every
   built-in panel is itself resizable, movable, tabbable and closable — same as any widget you add.
@@ -43,8 +43,7 @@ over the existing `n0xis` engine.
 - **Control-flow graph** with aligned edges, true/false/loop colouring, pan + zoom.
 - **Right-click context menus** everywhere (functions, code, disassembly, watchpoints, scan hits, graph blocks).
 - Command palette (`Ctrl+P`), 6 live-switchable colour themes, out-of-the-box zoom (`Ctrl +/−/0`).
-- Dynamic analysis surface: registers, watchpoints, memory scanner, live memory, watchlist, following-AI Copilot.
-- Pluggable, model-agnostic AI Copilot (cloud API · local Ollama · external MCP agent · off).
+- Dynamic analysis surface: registers, watchpoints, memory scanner, live memory, watchlist.
 
 ## Running
 
