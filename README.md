@@ -1,6 +1,6 @@
 # N0xis GUI
 
-The desktop front-end for **N0xis** — the AI-first reverse-engineering CLI. A beginner-friendly
+The desktop front end for **N0xis**, a decompiler for native code. A beginner-friendly
 but pro-capable UI for static *and* dynamic analysis, built as a **thin client**
 over the existing `n0xis` engine.
 
@@ -17,7 +17,7 @@ over the existing `n0xis` engine.
 ```
 
 * **The engine is never linked in-process.** The backend drives it across the same *process seam*
-  a human or an agent would use (`n0xis <cmd> --json`), so the engine stays swappable and the GUI
+  a person or a script would use (`n0xis <cmd> --json`), so the engine stays swappable and the GUI
   stays a pluggable client. See [`src-tauri/src/lib.rs`](src-tauri/src/lib.rs).
 * **The UI is self-sufficient.** Opened in a plain browser (no backend), [`ui/bridge.js`](ui/bridge.js)
   detects the absence of Tauri and every engine call resolves to `null`, so the UI falls back to its

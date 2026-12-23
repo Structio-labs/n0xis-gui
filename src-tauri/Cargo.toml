@@ -1,7 +1,7 @@
 [package]
 name = "n0xis-gui"
 version = "0.1.0"
-description = "N0xis — AI-first reverse-engineering GUI"
+description = "Desktop front end for the N0xis decompiler"
 authors = ["Largo"]
 edition = "2021"
 rust-version = "1.77"
