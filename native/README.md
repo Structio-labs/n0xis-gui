@@ -1,6 +1,6 @@
 # N0xis native GUI (GPUI)
 
-The next desktop front end, built on [GPUI Kit](https://gpui-kit.com) (`gpui-kit`,
+The N0xis desktop front end, all Rust and not finished yet, built on [GPUI Kit](https://gpui-kit.com) (`gpui-kit`,
 Apache-2.0, pinned to an exact version). It grows here, beside the Tauri build in
 `../src-tauri` and `../ui`, until it covers everything listed in
 [`../docs/CURRENT-UI.md`](../docs/CURRENT-UI.md).
