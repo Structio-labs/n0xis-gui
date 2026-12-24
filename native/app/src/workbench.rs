@@ -1505,7 +1505,7 @@ impl Workbench {
         TitleBar::new()
             .h(look::TITLE)
             .pl_2()
-            .child(h_flex().flex_1().min_w_0().gap_2().child(look::mark(cx)).child(self.menu_bar.clone()))
+            .child(h_flex().flex_1().min_w_0().gap_2().child(look::mark()).child(self.menu_bar.clone()))
             .children(target)
             .child(
                 h_flex()
@@ -1754,6 +1754,7 @@ fn widget_palette() -> impl IntoElement {
 /// The engine's answer about a function's constants, in a dialog.
 fn show_constants(function: String, found: Constants, window: &mut Window, cx: &mut App) {
     let title = format!("Constants in {function}");
+    let scroll = ScrollHandle::new();
     window.open_dialog(cx, move |dialog, _, cx| {
         let theme = cx.theme();
         let summary = match found.identified {
@@ -1782,7 +1783,7 @@ fn show_constants(function: String, found: Constants, window: &mut Window, cx: &
         dialog
             .title(title.clone())
             .w(px(680.))
-            .child(v_flex().gap_2().child(div().text_sm().text_color(theme.muted_foreground).child(summary)).child(v_flex().id("constants").max_h(px(420.)).overflow_y_scroll().children(rows)))
+            .child(v_flex().gap_2().child(div().text_sm().text_color(theme.muted_foreground).child(summary)).child(look::scrolls(v_flex().id("constants").overflow_y_scroll().track_scroll(&scroll).children(rows), &scroll).max_h(px(420.))))
     });
 }
 

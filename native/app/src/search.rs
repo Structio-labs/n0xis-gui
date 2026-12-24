@@ -228,13 +228,15 @@ impl Render for SearchView {
             ViewState::Ready(found) if found.matches.is_empty() => {
                 message(format!("Not found in {} bytes.", found.bytes_scanned), false, cx).into_any_element()
             }
-            ViewState::Ready(_) => uniform_list(
-                "find-matches",
-                self.matches().len(),
-                cx.processor(|this, range: Range<usize>, _window, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
+            ViewState::Ready(_) => look::scrolls(
+                uniform_list(
+                    "find-matches",
+                    self.matches().len(),
+                    cx.processor(|this, range: Range<usize>, _window, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
+                )
+                .track_scroll(&self.scroll).pl_1p5(),
+                &self.scroll,
             )
-            .track_scroll(&self.scroll)
-            .px_1p5()
             .size_full()
             .into_any_element(),
         };

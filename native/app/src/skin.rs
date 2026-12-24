@@ -612,12 +612,16 @@ impl GroupSkin {
         let menu_group = group.clone();
         let empty_group = group.clone();
         let node = group.node();
+        let dragging = cx.has_active_drag();
         let bar = scrolled(&self.follow.scroll).children(tabs).child(
             div()
                 .id("tab-bar-empty-space")
                 .h_full()
                 .flex_1()
-                .min_w_16()
+                // Room to drop on past tabs that fill the strip, while there
+                // is something to drop: kept always, it made a strip whose
+                // tabs all fit scroll, and show a scrollbar.
+                .when(dragging, |this| this.min_w_16())
                 .when(droppable, |this| {
                     let item_group = empty_group.clone();
                     this.drag_over::<DragPanel>(|this, _, _, cx| this.bg(cx.theme().tokens.drop_target))
@@ -650,7 +654,7 @@ impl GroupSkin {
                 true => this.border_b_1().rounded_t(look::INNER_RADIUS),
                 false => this.border_t_1().rounded_b(look::INNER_RADIUS),
             })
-            .child(bar)
+            .child(look::tabs_scroll(bar, &self.follow.scroll, Axis::Horizontal).flex_1().min_w_0())
             .children(service)
             // The strip scrolls only along its own axis, so an ordinary wheel
             // did nothing over it and tabs past the edge could not be reached.
@@ -711,7 +715,8 @@ impl GroupSkin {
         let pressed = self.pressed.clone();
         let menu_group = group.clone();
         let empty_group = group.clone();
-        v_flex()
+        let dragging = cx.has_active_drag();
+        let tabs = v_flex()
             .id(("group-tabs", node.as_u64()))
             .flex_none()
             .h_full()
@@ -731,7 +736,7 @@ impl GroupSkin {
                 div()
                     .id("side-tabs-empty-space")
                     .flex_1()
-                    .min_h_8()
+                    .when(dragging, |this| this.min_h_8())
                     .w_full()
                     .when(droppable, |this| {
                         let item_group = empty_group.clone();
@@ -748,8 +753,8 @@ impl GroupSkin {
                 let on_tab = pressed.take();
                 let ix = on_tab.unwrap_or_else(|| menu_group.active_ix());
                 group_menu(menu, &menu_group, ix, on_tab.is_some(), strip, window, cx)
-            })
-            .into_any_element()
+            });
+        look::tabs_scroll(tabs, &self.follow.scroll, Axis::Vertical).flex_none().into_any_element()
     }
 
     /// A tab is dragged out like the kit's tabs are, and takes drops like them:

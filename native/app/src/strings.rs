@@ -215,13 +215,15 @@ impl Render for StringsView {
                 message("The image holds no strings in the sections read.", false, cx).into_any_element()
             }
             State::Ready if self.strings.is_empty() => message(format!("No string holds “{}”.", self.asked), false, cx).into_any_element(),
-            State::Ready => uniform_list(
-                "strings",
-                self.strings.len(),
-                cx.processor(|this, range: Range<usize>, _, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
+            State::Ready => look::scrolls(
+                uniform_list(
+                    "strings",
+                    self.strings.len(),
+                    cx.processor(|this, range: Range<usize>, _, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
+                )
+                .track_scroll(&self.scroll).pl_1p5(),
+                &self.scroll,
             )
-            .track_scroll(&self.scroll)
-            .px_1p5()
             .size_full()
             .into_any_element(),
         };

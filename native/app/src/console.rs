@@ -18,6 +18,7 @@ use n0xis_client::{ClientError, Engine};
 
 use crate::assets::AppIcon;
 use crate::layout::PanelKind;
+use crate::look;
 use crate::panel::{clip, dock_panel, message};
 
 gpui_kit::actions!(console, [HistoryPrevious, HistoryNext]);
@@ -219,14 +220,8 @@ impl Render for ConsoleView {
         } else {
             let entries: Vec<AnyElement> =
                 self.entries.iter().enumerate().map(|(ix, e)| self.render_entry(ix, e, cx).into_any_element()).collect();
-            div()
-                .id("console-log")
-                .size_full()
-                .overflow_y_scroll()
-                .track_scroll(&self.scroll)
-                .px_1p5()
-                .children(entries)
-                .into_any_element()
+            let log = div().id("console-log").overflow_y_scroll().track_scroll(&self.scroll).pl_1p5().children(entries);
+            look::scrolls(log, &self.scroll).size_full().into_any_element()
         };
         let theme = cx.theme();
         v_flex()

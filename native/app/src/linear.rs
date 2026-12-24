@@ -633,8 +633,9 @@ impl Render for LinearView {
             h_flex()
                 .size_full()
                 .child(
-                    list(self.list.clone(), cx.processor(|view, ix, window, cx| view.render_item(ix, window, cx)))
+                    look::scrolls(list(self.list.clone(), cx.processor(|view, ix, window, cx| view.render_item(ix, window, cx))), &self.list)
                         .flex_1()
+                        .min_w_0()
                         .h_full(),
                 )
                 .child(

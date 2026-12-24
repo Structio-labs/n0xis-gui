@@ -16,6 +16,14 @@ n0xis-client.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# The window's icon on X11 is a picture of this crate's type, the one GPUI is built on.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[build-dependencies]
+# The icon inside the Windows executable.
+embed-resource = "3"
+
 [dev-dependencies]
 # Headless windows, for tests that press keys the way a person does.
 gpui-kit = { workspace = true, features = ["test-support"] }

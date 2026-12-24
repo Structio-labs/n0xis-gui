@@ -300,13 +300,15 @@ impl Render for ScannerView {
         let processes = match &self.processes {
             Load::Idle | Load::Loading => message("Listing processes…", false, cx).into_any_element(),
             Load::Failed(e) => message(format!("No process list: {e}"), true, cx).into_any_element(),
-            Load::Ready(_) => uniform_list(
-                "processes",
-                self.visible.len(),
-                cx.processor(|view, range: Range<usize>, _window, cx| range.map(|row| view.render_process(row, cx)).collect::<Vec<_>>()),
+            Load::Ready(_) => look::scrolls(
+                uniform_list(
+                    "processes",
+                    self.visible.len(),
+                    cx.processor(|view, range: Range<usize>, _window, cx| range.map(|row| view.render_process(row, cx)).collect::<Vec<_>>()),
+                )
+                .track_scroll(&self.process_scroll).pl_1p5(),
+                &self.process_scroll,
             )
-            .track_scroll(&self.process_scroll)
-            .px_1p5()
             .size_full()
             .into_any_element(),
         };
@@ -334,14 +336,17 @@ impl Render for ScannerView {
                     .size_full()
                     .child(div().px_2().py_1().text_xs().text_color(theme.muted_foreground).child(summary))
                     .child(
-                        uniform_list(
-                            "scan-matches",
-                            r.matches.len(),
-                            cx.processor(|view, range: Range<usize>, _window, cx| range.map(|row| view.render_match(row, cx)).collect::<Vec<_>>()),
+                        look::scrolls(
+                            uniform_list(
+                                "scan-matches",
+                                r.matches.len(),
+                                cx.processor(|view, range: Range<usize>, _window, cx| range.map(|row| view.render_match(row, cx)).collect::<Vec<_>>()),
+                            )
+                            .track_scroll(&self.result_scroll).pl_1p5(),
+                            &self.result_scroll,
                         )
-                        .track_scroll(&self.result_scroll)
-                        .px_1p5()
-                        .flex_1(),
+                        .flex_1()
+                        .min_h_0(),
                     )
                     .into_any_element()
             }

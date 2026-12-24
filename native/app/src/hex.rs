@@ -18,6 +18,7 @@ use n0xis_client::{ClientError, Engine, MemSpan, Span};
 
 use crate::context;
 use crate::layout::PanelKind;
+use crate::look;
 use crate::nav::{Location, hex};
 use crate::panel::{dock_panel, header, message};
 
@@ -203,15 +204,19 @@ impl Render for HexView {
             Load::Ready(span) => {
                 let span = Arc::clone(span);
                 let rows = span.bytes.len().div_ceil(ROW_BYTES as usize);
-                uniform_list(
-                    "hex",
-                    rows,
-                    cx.processor(move |view, range: std::ops::Range<usize>, _, cx| {
-                        range.map(|row| view.render_row(&span, row, cx)).collect::<Vec<_>>()
-                    }),
+                look::scrolls(
+                    uniform_list(
+                        "hex",
+                        rows,
+                        cx.processor(move |view, range: std::ops::Range<usize>, _, cx| {
+                            range.map(|row| view.render_row(&span, row, cx)).collect::<Vec<_>>()
+                        }),
+                    )
+                    .track_scroll(&self.scroll),
+                    &self.scroll,
                 )
-                .track_scroll(&self.scroll)
                 .flex_1()
+                .min_h_0()
                 .into_any_element()
             }
         };

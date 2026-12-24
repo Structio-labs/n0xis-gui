@@ -490,16 +490,19 @@ impl Render for FunctionList {
                     .child(Input::new(&self.filter).small().prefix(Icon::new(AppIcon::Scan).small())),
             )
             .child(
-                uniform_list(
-                    "functions",
-                    self.index.visible_len(),
-                    cx.processor(|this, range: Range<usize>, _window, cx| {
-                        range.map(|row| this.render_row(row, cx)).collect::<Vec<_>>()
-                    }),
+                look::scrolls(
+                    uniform_list(
+                        "functions",
+                        self.index.visible_len(),
+                        cx.processor(|this, range: Range<usize>, _window, cx| {
+                            range.map(|row| this.render_row(row, cx)).collect::<Vec<_>>()
+                        }),
+                    )
+                    .track_scroll(&self.scroll).pl_1p5(),
+                    &self.scroll,
                 )
-                .track_scroll(&self.scroll)
-                .px_1p5()
-                .flex_1(),
+                .flex_1()
+                .min_h_0(),
             )
             .child(
                 div()

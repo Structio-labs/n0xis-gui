@@ -73,6 +73,11 @@ under the pointer. The sizes and shapes are in one file, `app/src/look.rs`; the 
 in the themes; every icon has a name in `app/src/assets.rs`, so a set can be replaced
 without touching a view.
 
+Icon: `app/icons/app/build_icon.py` draws the application's icon and makes every size of it
+from that. Windows reads it from the executable and X11 from the window. A Wayland desktop
+finds it only through a desktop entry: `scripts/desktop-entry.sh PROGRAM` puts one into your
+application menu, `--remove` takes it out.
+
 Panels. Every one is an ordinary widget: View ▸ Panels opens it (back in the group it
 belongs with), and it can be closed, moved and opened again without losing what it holds.
 

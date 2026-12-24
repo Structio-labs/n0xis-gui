@@ -14,6 +14,7 @@ use n0xis_client::{ClientError, Disassemble, Engine, FunctionEntry, Instruction}
 
 use crate::context;
 use crate::layout::PanelKind;
+use crate::look;
 use crate::nav::{Location, Navigate, Point, hex};
 use crate::panel::dock_panel;
 
@@ -231,14 +232,17 @@ impl Render for DisassemblyView {
             ViewState::Empty => message("Select a function to disassemble it.".into(), false),
             ViewState::Loading => message("Disassembling…".into(), false),
             ViewState::Failed(e) => message(format!("No disassembly: {e}"), true),
-            ViewState::Ready => uniform_list(
-                "disassembly",
-                self.insns.len(),
-                cx.processor(|this, range: Range<usize>, _window, cx| {
-                    range.map(|row| this.render_row(row, cx)).collect::<Vec<_>>()
-                }),
+            ViewState::Ready => look::scrolls(
+                uniform_list(
+                    "disassembly",
+                    self.insns.len(),
+                    cx.processor(|this, range: Range<usize>, _window, cx| {
+                        range.map(|row| this.render_row(row, cx)).collect::<Vec<_>>()
+                    }),
+                )
+                .track_scroll(&self.scroll),
+                &self.scroll,
             )
-            .track_scroll(&self.scroll)
             .size_full()
             .into_any_element(),
         };

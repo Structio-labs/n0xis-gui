@@ -49,6 +49,7 @@ pub struct TypesView {
     field_type: Entity<InputState>,
     member_name: Entity<InputState>,
     member_value: Entity<InputState>,
+    list_scroll: ScrollHandle,
     wanted: bool,
     active: bool,
     focus_handle: FocusHandle,
@@ -91,6 +92,7 @@ impl TypesView {
             field_type,
             member_name,
             member_value,
+            list_scroll: ScrollHandle::new(),
             wanted: false,
             active: false,
             focus_handle: cx.focus_handle(),
@@ -341,7 +343,7 @@ impl TypesView {
                     move |menu, _, _| type_menu(menu, &view, &sel, &name, kind)
                 })
         };
-        let mut list = v_flex().id("type-list").p_1p5().w(px(200.)).flex_none().h_full().overflow_y_scroll().border_r_1().border_color(border);
+        let mut list = v_flex().id("type-list").py_1p5().pl_1p5().overflow_y_scroll().track_scroll(&self.list_scroll);
         for (ix, s) in lib.structs.iter().enumerate() {
             list = list.child(item(s.name.clone(), "struct", Selected::Struct(s.name.clone()), ix, cx));
         }
@@ -351,7 +353,7 @@ impl TypesView {
         if lib.structs.is_empty() && lib.enums.is_empty() {
             list = list.child(div().p_2().text_xs().text_color(muted).child("No types defined."));
         }
-        list.into_any_element()
+        look::scrolls(list, &self.list_scroll).w(px(200.)).flex_none().h_full().border_r_1().border_color(border).into_any_element()
     }
 
     fn render_editor(&self, cx: &mut Context<Self>) -> AnyElement {

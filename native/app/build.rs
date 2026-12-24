@@ -3,7 +3,7 @@
 
 //! Embed the icons in `icons/n0xis/` and give each one a name in `AppIcon`.
 //! The folder is the only list: an icon file without a name, or a name
-//! without a file, cannot be built.
+//! without a file, cannot be built. For Windows, put the application icon into the executable.
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -53,4 +53,10 @@ fn main() {
     );
     let out = Path::new(&std::env::var("OUT_DIR").expect("cargo sets OUT_DIR")).join("icons.rs");
     std::fs::write(&out, code).unwrap_or_else(|e| panic!("write {}: {e}", out.display()));
+
+    // Explorer, the taskbar and GPUI's own windows all take the icon with number 1.
+    println!("cargo:rerun-if-changed=icons/app/n0xis.ico");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        embed_resource::compile("icons/app/n0xis.rc", embed_resource::NONE).manifest_required().expect("put the icon into the executable");
+    }
 }

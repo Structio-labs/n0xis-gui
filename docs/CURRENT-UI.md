@@ -362,6 +362,14 @@ menu items only print a message; those are not ported.
   says 0.3.3 and lists them. It now names the engine in use by the version it gives (2026-10-07).
 - [x] Found while checking these, and fixed: closing the panel that held the caret left every
   key going to no element, so the shortcuts stopped until something was clicked.
+- [x] The application's own icon (native, 2026-12-24): in the title bar, on the window and in
+  the desktop's menu and task bar, and inside the Windows executable (that one not yet seen
+  on Windows). Drawn by `native/app/icons/app/build_icon.py`; the Tauri build keeps its own.
+- [x] Scrollbars (native, 2026-12-24): a thin thumb beside everything that scrolls, in a lane
+  of its own and shown all the time; dragged, and a press or a wheel over the lane works too.
+  A strip of tabs has one 3 px high along its edge. None was drawn until then and this list
+  did not say so: it was made from the handlers in the scripts, and in the Tauri build the
+  scrollbar is a rule of the stylesheet and the web view's own work.
 - Left out on purpose: the graph legend's toggle (the legend is always in the header).
 
 Open gaps. A second audit on 2026-10-06 (reading behaviour, not only handlers) refuted

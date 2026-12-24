@@ -78,6 +78,9 @@ gpui_kit::actions!(
     ]
 );
 
+/// The name the desktop knows the application by: its desktop entry is `linux/pro.n0xis.gui.desktop`.
+const APP_ID: &str = "pro.n0xis.gui";
+
 fn main() {
     // `n0xis-ui <binary>` opens it straight away, from a terminal or a file manager.
     let target = std::env::args_os().nth(1).map(PathBuf::from);
@@ -125,6 +128,11 @@ fn main() {
             window_decorations: Some(WindowDecorations::Client),
             #[cfg(target_os = "linux")]
             window_background: WindowBackgroundAppearance::Transparent,
+            // Wayland finds the icon through the desktop entry of this name
+            // (`linux/`), X11 asks the window, Windows reads the executable.
+            app_id: Some(APP_ID.into()),
+            #[cfg(target_os = "linux")]
+            icon: image::load_from_memory(assets::APP_ICON_PNG).ok().map(|icon| std::sync::Arc::new(icon.into_rgba8())),
             ..TitleBar::window_options()
         };
         let opening = gpui_kit::open_window(options, cx, move |window, cx| {

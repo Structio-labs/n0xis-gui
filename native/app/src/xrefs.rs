@@ -359,13 +359,15 @@ impl Render for XrefsView {
         } else if self.stale && self.rows.is_empty() {
             message("Waiting to be shown.", false, cx).into_any_element()
         } else {
-            uniform_list(
-                "xrefs",
-                self.rows.len(),
-                cx.processor(|this, range: Range<usize>, _window, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
+            look::scrolls(
+                uniform_list(
+                    "xrefs",
+                    self.rows.len(),
+                    cx.processor(|this, range: Range<usize>, _window, cx| range.map(|ix| this.render_row(ix, cx)).collect::<Vec<_>>()),
+                )
+                .track_scroll(&self.scroll).pl_1p5(),
+                &self.scroll,
             )
-            .track_scroll(&self.scroll)
-            .px_1p5()
             .size_full()
             .into_any_element()
         };

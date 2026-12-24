@@ -39,6 +39,7 @@ pub struct TriageView {
     filter: Entity<InputState>,
     /// Rows of the export table that match the filter.
     visible: Vec<usize>,
+    facts_scroll: ScrollHandle,
     scroll: UniformListScrollHandle,
     focus_handle: FocusHandle,
     _request: Option<Task<()>>,
@@ -62,6 +63,7 @@ impl TriageView {
             active: false,
             filter,
             visible: Vec::new(),
+            facts_scroll: ScrollHandle::new(),
             scroll: UniformListScrollHandle::new(),
             focus_handle: cx.focus_handle(),
             _request: None,
@@ -270,7 +272,7 @@ impl Render for TriageView {
                 let border = cx.theme().border;
                 v_flex()
                     .size_full()
-                    .child(div().id("triage-facts").max_h(relative(0.55)).overflow_y_scroll().child(facts))
+                    .child(look::scrolls(div().id("triage-facts").overflow_y_scroll().track_scroll(&self.facts_scroll).child(facts), &self.facts_scroll).max_h(relative(0.55)))
                     .child(
                         h_flex()
                             .px_2()
@@ -283,16 +285,19 @@ impl Render for TriageView {
                             .child(div().w(px(220.)).child(Input::new(&self.filter).xsmall().prefix(Icon::new(AppIcon::Scan).xsmall()))),
                     )
                     .child(
-                        uniform_list(
-                            "exports",
-                            self.visible.len(),
-                            cx.processor(|this, range: Range<usize>, _window, cx| {
-                                range.map(|row| this.render_export(row, cx)).collect::<Vec<_>>()
-                            }),
+                        look::scrolls(
+                            uniform_list(
+                                "exports",
+                                self.visible.len(),
+                                cx.processor(|this, range: Range<usize>, _window, cx| {
+                                    range.map(|row| this.render_export(row, cx)).collect::<Vec<_>>()
+                                }),
+                            )
+                            .track_scroll(&self.scroll).pl_1p5(),
+                            &self.scroll,
                         )
-                        .track_scroll(&self.scroll)
-                        .px_1p5()
-                        .flex_1(),
+                        .flex_1()
+                        .min_h_0(),
                     )
                     .into_any_element()
             }

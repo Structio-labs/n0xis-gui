@@ -112,16 +112,19 @@ impl Render for VariablesView {
             (true, false, _) => message("Waiting for the decompiler…", false, cx).into_any_element(),
             (true, true, None) => message(unlisted, false, cx).into_any_element(),
             (true, true, Some(vars)) if vars.is_empty() => message("The decompiler shows no variables in this function.", false, cx).into_any_element(),
-            (true, true, Some(vars)) => uniform_list(
-                "variables",
-                vars.len(),
-                cx.processor(move |view, range: std::ops::Range<usize>, _, cx| {
-                    range.filter_map(|ix| vars.get(ix).cloned().map(|v| view.render_row(v, ix, cx))).collect::<Vec<_>>()
-                }),
+            (true, true, Some(vars)) => look::scrolls(
+                uniform_list(
+                    "variables",
+                    vars.len(),
+                    cx.processor(move |view, range: std::ops::Range<usize>, _, cx| {
+                        range.filter_map(|ix| vars.get(ix).cloned().map(|v| view.render_row(v, ix, cx))).collect::<Vec<_>>()
+                    }),
+                )
+                .track_scroll(&self.scroll).pl_1p5(),
+                &self.scroll,
             )
-            .track_scroll(&self.scroll)
-            .px_1p5()
             .flex_1()
+            .min_h_0()
             .into_any_element(),
         };
         v_flex()

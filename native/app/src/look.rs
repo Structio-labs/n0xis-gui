@@ -9,7 +9,9 @@
 //! with round corners, and between two cards the window shows. A row, a tab or
 //! a button that is on is marked with the accent colour.
 
-use gpui_kit::base::{ResizeHandleContext, ResizeHandleState, Selectable as _};
+use gpui_kit::base::{
+    ResizeHandleContext, ResizeHandleState, Scrollbar, ScrollbarHandle, ScrollbarMode, ScrollbarThumbStyle, Selectable as _, Theme as BaseTheme,
+};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -42,8 +44,86 @@ pub const STATUS: Rems = rems(1.625);
 /// The row of workspaces under the menus, and one of its tabs.
 pub const WORKSPACES: Rems = rems(2.25);
 pub const WORKSPACE_TAB: Rems = rems(2.);
+/// The room a scrollbar has beside what it scrolls, and the thumb in it.
+const SCROLL_LANE: Pixels = px(9.);
+const SCROLL_THUMB: Pixels = px(5.);
+const SCROLL_THUMB_LEAST: Pixels = px(28.);
+/// The same for a strip of tabs: what the strip keeps clear along its edge.
+const TAB_SCROLL: Pixels = px(3.);
 /// How far the line on a divider stops short of the ends of the divider.
 const DIVIDER_SHORT: Pixels = px(14.);
+
+/// Give every scrollbar the shape of the first GUI's, those inside the kit's
+/// own widgets included: thin, round, and shown all the time.
+///
+/// The kit builds the theme its scrollbars read anew on every change of the
+/// app's theme, so this has to follow each one.
+pub fn shape_scrollbars(cx: &mut App) {
+    fn shape(cx: &mut App) {
+        let theme = &BaseTheme::global(cx).scrollbar;
+        // The kit's own choice is never this one, so a theme that has it is
+        // one shaped here, and the change made below ends with it.
+        if theme.mode() == ScrollbarMode::Always {
+            return;
+        }
+        let thumb = |style: ScrollbarThumbStyle| {
+            style.width(SCROLL_THUMB).inset((SCROLL_LANE - SCROLL_THUMB) / 2.).radius(SCROLL_THUMB / 2.).min_length(SCROLL_THUMB_LEAST)
+        };
+        let styles = theme.styles().clone();
+        let styles = styles
+            .track(|style| style.width(SCROLL_LANE))
+            .track_active(|style| style.border_color(transparent_black()))
+            .thumb(thumb)
+            .thumb_hover(thumb)
+            .thumb_active(thumb);
+        let shaped = theme.clone().with_mode(ScrollbarMode::Always).with_styles(styles);
+        BaseTheme::global_mut(cx).scrollbar = shaped;
+    }
+    shape(cx);
+    cx.observe_global::<BaseTheme>(shape).detach();
+}
+
+/// `content`, which scrolls down by `handle`, and its scrollbar: in a lane of
+/// its own at the right, never over the content. The caller sizes the pair.
+#[track_caller]
+pub fn scrolls<H: ScrollbarHandle + Clone>(content: impl IntoElement + Styled, handle: &H) -> Div {
+    let turned = handle.clone();
+    let bar = Scrollbar::vertical(handle).viewport_from_layout();
+    div().flex().child(content.flex_1().min_w_0()).child(
+        div()
+            .relative()
+            .flex_none()
+            .w(SCROLL_LANE)
+            .child(bar)
+            // The lane is beside the content, so a wheel turned over it does
+            // not reach the content by itself.
+            .on_scroll(move |event, window, _| {
+                let least = turned.viewport_bounds().size.height - turned.content_size().height;
+                let mut offset = turned.offset();
+                offset.y = (offset.y + event.delta.pixel_delta(window.line_height()).y).clamp(least.min(px(0.)), px(0.));
+                turned.set_offset(offset);
+                window.refresh();
+            }),
+    )
+}
+
+/// A strip of tabs with the scrollbar of `handle` along its edge: under tabs
+/// side by side, to the right of tabs one above another. The strip keeps that
+/// edge clear, so no tab is under it.
+#[track_caller]
+pub fn tabs_scroll(strip: impl IntoElement, handle: &ScrollHandle, axis: Axis) -> Div {
+    let bar = match axis {
+        Axis::Horizontal => Scrollbar::horizontal(handle),
+        Axis::Vertical => Scrollbar::vertical(handle),
+    };
+    let thumb = |style: ScrollbarThumbStyle| style.width(TAB_SCROLL).inset(px(0.)).radius(TAB_SCROLL / 2.);
+    let bar = bar.viewport_from_layout().styles(|styles| styles.track(|style| style.width(TAB_SCROLL)).thumb(thumb));
+    let lane = div().absolute().bottom_0().right_0().child(bar);
+    div().relative().flex().h_full().child(strip).child(match axis {
+        Axis::Horizontal => lane.left_0().h(TAB_SCROLL),
+        Axis::Vertical => lane.top_0().w(TAB_SCROLL),
+    })
+}
 
 /// The colour between and around the cards.
 pub fn window(cx: &App) -> Hsla {
@@ -149,21 +229,9 @@ pub fn pill(button: Button, on: bool, cx: &App) -> Button {
     }
 }
 
-/// The app's sign at the start of the title bar.
-pub fn mark(cx: &App) -> Div {
-    let theme = cx.theme();
-    div()
-        .flex_none()
-        .size(rems(1.5))
-        .rounded(RADIUS)
-        .bg(linear_gradient(135., linear_color_stop(theme.primary, 0.), linear_color_stop(theme.primary_active, 1.)))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_xs()
-        .font_weight(FontWeight::BOLD)
-        .text_color(theme.primary_foreground)
-        .child("N0")
+/// The app's sign at the start of the title bar: its icon, in its own colours in every theme.
+pub fn mark() -> Img {
+    img(crate::assets::APP_ICON).flex_none().size(rems(1.5))
 }
 
 /// One of the tabs of the row of workspaces. The one shown opens into what is
@@ -209,13 +277,95 @@ pub fn row(id: impl Into<ElementId>, height: impl Into<Length> + Clone, selected
 #[cfg(test)]
 mod tests {
     // Not `super::*`: that would bring GPUI's `test` attribute over the built-in one.
-    use super::{CARD_INSET, CARD_RADIUS, HALF_GAP, INNER_RADIUS};
-    use gpui_kit::px;
+    use super::{BaseTheme, CARD_INSET, CARD_RADIUS, HALF_GAP, INNER_RADIUS, SCROLL_LANE, ScrollbarMode, scrolls, shape_scrollbars};
+    use gpui_kit::component::Theme;
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{
+        AppContext as _, Bounds, Context, InteractiveElement as _, IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
+        Pixels, Render, ScrollDelta, ScrollHandle, ScrollEvent, StatefulInteractiveElement as _, Styled as _, TestAppContext, Window, WindowBounds, WindowOptions, div,
+        point, px, size,
+    };
 
     /// Written as numbers, because sizes cannot be added in a constant.
     #[test]
     fn two_cards_make_one_gap_and_a_card_keeps_its_border_clear() {
         assert_eq!(HALF_GAP + px(1.), CARD_INSET);
         assert_eq!(INNER_RADIUS + px(1.), CARD_RADIUS);
+    }
+
+    /// Text 1000 high in a view 200 high and 100 wide.
+    struct Long(ScrollHandle);
+
+    impl Render for Long {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let text = div().id("text").overflow_y_scroll().track_scroll(&self.0).child(div().h(px(1000.)));
+            scrolls(text, &self.0).w(px(100.)).h(px(200.))
+        }
+    }
+
+    /// The kit writes its own shape over ours with every change of the theme;
+    /// a zoom is one.
+    #[gpui_kit::test]
+    fn the_scrollbars_keep_their_shape_when_the_theme_changes(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            assert_ne!(BaseTheme::global(cx).scrollbar.mode(), ScrollbarMode::Always, "the kit's own, or there is nothing to test");
+            shape_scrollbars(cx);
+        });
+        for size in [15., 16.] {
+            cx.update(|cx| Theme::update(cx, |theme| theme.font_size = px(size)));
+            cx.run_until_parked();
+            cx.update(|cx| assert_eq!(BaseTheme::global(cx).scrollbar.mode(), ScrollbarMode::Always, "after font size {size}"));
+        }
+    }
+
+    #[gpui_kit::test]
+    fn the_thumb_drags_the_text_and_a_wheel_over_it_turns_the_text(cx: &mut TestAppContext) {
+        let scroll = ScrollHandle::new();
+        let opening = cx.update(|cx| {
+            gpui_kit::init(cx);
+            shape_scrollbars(cx);
+            let bounds = Bounds { origin: point(px(0.), px(0.)), size: size(px(400.), px(300.)) };
+            let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
+            let scroll = scroll.clone();
+            gpui_kit::open_window(options, cx, |_, cx| cx.new(|_| Long(scroll)))
+        });
+        let (window, _) = cx.foreground_executor().block_test(opening).expect("a test window");
+        let act = |cx: &mut TestAppContext, act: &dyn Fn(&mut Window, &mut gpui_kit::App)| -> Pixels {
+            cx.update_window(window, |_, window, cx| {
+                window.render_frame(cx);
+                act(window, cx);
+                window.render_frame(cx);
+            })
+            .expect("open");
+            cx.run_until_parked();
+            scroll.offset().y
+        };
+        // In the lane, on the thumb: a fifth of the view is shown, so the thumb
+        // is a fifth of the lane, at its top.
+        let x = px(100.) - SCROLL_LANE / 2.;
+        let at = act(cx, &|window, cx| {
+            window.dispatch_event(
+                gpui_kit::PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position: point(x, px(20.)), click_count: 1, ..Default::default() }),
+                cx,
+            );
+        });
+        assert_eq!(at, px(0.), "a press on the thumb moves nothing");
+        let at = act(cx, &|window, cx| {
+            let moved = MouseMoveEvent { position: point(x, px(100.)), pressed_button: Some(MouseButton::Left), modifiers: Modifiers::default() };
+            window.dispatch_event(gpui_kit::PlatformInput::MouseMove(moved), cx);
+        });
+        assert_eq!(at, px(-400.), "half the way of the thumb is half the way of the text");
+        act(cx, &|window, cx| {
+            window.dispatch_event(gpui_kit::PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: point(x, px(100.)), ..Default::default() }), cx);
+        });
+        let turn = |by: f32| {
+            move |window: &mut Window, cx: &mut gpui_kit::App| {
+                let turned = ScrollEvent { position: point(x, px(20.)), delta: ScrollDelta::Pixels(point(px(0.), px(by))), ..Default::default() };
+                window.dispatch_event(gpui_kit::PlatformInput::Scroll(turned), cx);
+            }
+        };
+        assert_eq!(act(cx, &turn(-50.)), px(-450.));
+        assert_eq!(act(cx, &turn(-5000.)), px(-800.), "no further than the end");
     }
 }

@@ -17,10 +17,20 @@ impl IconNamed for AppIcon {
     }
 }
 
+/// The application's own icon, in its colours: the drawing for 32 pixels, which is also
+/// what the title bar's 24 need (`icons/app/build_icon.py`).
+pub const APP_ICON: &str = "icons/app/n0xis-32.svg";
+/// The same icon as a picture, for a window system that asks the window itself.
+#[cfg(target_os = "linux")]
+pub const APP_ICON_PNG: &[u8] = include_bytes!("../icons/app/n0xis-128.png");
+
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
+        if path == APP_ICON {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../icons/app/n0xis-32.svg"))));
+        }
         if let Some(icon) = AppIcon::ALL.iter().find(|icon| icon.asset_path() == path) {
             return Ok(Some(Cow::Borrowed(icon.svg())));
         }

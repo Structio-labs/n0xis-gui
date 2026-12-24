@@ -18,6 +18,8 @@ use gpui_kit::component::{ActiveTheme as _, Theme, ThemeConfig, ThemeSet};
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
+use crate::look;
+
 /// The Tauri build's six themes, generated from its stylesheet by
 /// `themes/build_themes.py`, so their colours are the ones users know.
 const BUILTIN_THEMES: &str = include_str!("../themes/n0xis.json");
@@ -182,6 +184,7 @@ pub fn init(cx: &mut App) -> Vec<String> {
         set_font_size(size, cx);
     }
     cx.set_global(GraphLook { rounded_edges: settings.rounded_edges });
+    look::shape_scrollbars(cx);
     problems
 }
 

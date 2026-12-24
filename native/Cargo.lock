@@ -4400,7 +4400,9 @@ dependencies = [
 name = "n0xis-ui"
 version = "0.1.0"
 dependencies = [
+ "embed-resource",
  "gpui-kit",
+ "image",
  "n0xis-client",
  "serde",
  "serde_json",
