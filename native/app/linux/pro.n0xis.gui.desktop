@@ -7,5 +7,4 @@ Exec=n0xis-ui %f
 Icon=pro.n0xis.gui
 Terminal=false
 Categories=Development;Debugger;
-MimeType=application/x-executable;application/x-sharedlib;application/vnd.microsoft.portable-executable;application/x-mach-binary;application/wasm;
 StartupWMClass=pro.n0xis.gui
