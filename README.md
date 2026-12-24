@@ -10,7 +10,7 @@ Two front ends are here:
 | Path | What |
 | --- | --- |
 | [`native/`](native/README.md) | **The one being built**: all Rust, on [GPUI](https://gpui-kit.com). It opens a target, decompiles, draws graphs, renames and annotates, and scans a running process. Not finished: what is missing is listed in [`docs/CURRENT-UI.md`](docs/CURRENT-UI.md) §12. |
-| `ui/` + `src-tauri/` | The earlier one, a web page in a Tauri window. No new work goes into it; it stays as the reference for the look. Several of its panels show sample data, and `docs/CURRENT-UI.md` §6 says which. |
+| `ui/` + `src-tauri/` | The prototype, a web page in a Tauri window: a look or a behaviour can be tried here first, and is then moved to `native/`. Several of its panels show sample data, and `docs/CURRENT-UI.md` §6 says which. |
 
 ## Run
 
@@ -22,7 +22,7 @@ cargo run -p n0xis-ui -- /path/to/binary
 The engine is a separate program: `$N0XIS_BIN`, then `~/.local/bin/n0xis`, then `n0xis` on `PATH`.
 Tests, themes, keys and every panel are described in [`native/README.md`](native/README.md).
 
-The earlier one: `cargo tauri dev` from the root (needs the Tauri v2 CLI and webkit2gtk-4.1), or only its page with
+The prototype: `cargo tauri dev` from the root (needs the Tauri v2 CLI and webkit2gtk-4.1), or only its page with
 sample data: `cd ui && python3 -m http.server 5177`.
 
 ## How it is built

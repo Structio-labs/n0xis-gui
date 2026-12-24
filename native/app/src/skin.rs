@@ -1059,6 +1059,8 @@ impl Render for PanelDrag {
             .border_1()
             .border_color(theme.primary)
             .bg(theme.popover)
+            // It is drawn outside the window's own tree, so no colour reaches it.
+            .text_color(theme.popover_foreground)
             .text_xs()
             .child(match self.0 {
                 Some(kind) => crate::panel::tab_title(kind).into_any_element(),
