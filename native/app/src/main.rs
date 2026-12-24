@@ -127,19 +127,21 @@ fn main() {
             window_background: WindowBackgroundAppearance::Transparent,
             ..TitleBar::window_options()
         };
-        let (window, workbench) = gpui_kit::open_window(options, cx, |window, cx| {
+        let opening = gpui_kit::open_window(options, cx, move |window, cx| {
             window.set_window_title("N0xis");
             cx.new(|cx| workbench::Workbench::new(target, startup_notes, window, cx))
+        });
+        cx.spawn(async move |cx| {
+            let (window, workbench) = opening.await.expect("open the main window");
+            window
+                .update(cx, |_, window, cx| {
+                    window.activate_window();
+                    // Keyboard shortcuts and menu actions reach the workbench through focus.
+                    workbench.read(cx).focus_handle(cx).focus(window, cx);
+                })
+                .ok();
         })
-        .expect("open the main window");
-        // Keyboard shortcuts and menu actions reach the workbench through focus.
-        let focus = workbench.read(cx).focus_handle(cx);
-        window
-            .update(cx, |_, window, cx| {
-                window.activate_window();
-                focus.focus(window, cx);
-            })
-            .ok();
+        .detach();
         cx.activate(true);
     });
 }

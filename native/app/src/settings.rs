@@ -211,7 +211,7 @@ fn toggle_recording(command: &'static Command, cx: &mut App) {
             cx.refresh_windows();
             return;
         }
-        report(keymap::rebind(cx, command, vec![keystroke.unparse()]), window, cx);
+        report(keymap::rebind(cx, command, vec![keymap::written(keystroke)]), window, cx);
     });
     cx.set_global(Recording { command: Some(command.id), _intercept: Some(intercept) });
     cx.refresh_windows();

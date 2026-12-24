@@ -656,7 +656,7 @@ impl GroupSkin {
             // did nothing over it and tabs past the edge could not be reached.
             // Turned vertically, the wheel moves the strip sideways; a sideways
             // turn (or Shift) is GPUI's to handle, and is left to it.
-            .on_scroll_wheel(move |event, window, _| {
+            .on_scroll(move |event, window, _| {
                 let delta = event.delta.pixel_delta(window.line_height());
                 if !delta.x.is_zero() || delta.y.is_zero() {
                     return;
@@ -999,6 +999,8 @@ fn group_menu(
     let shown = displayed(group, cx) == Some(ix);
     let closable = group.is_panel_closable(id, cx);
     let (select, close) = (group.clone(), group.clone());
+    // The kit caps a menu of more than 20 items at 450 pixels, squeezing them; this one is about that long.
+    let menu = menu.max_h(window.viewport_size().height);
     let mut menu = menu.label(if on_tab { format!("Tab · {title}") } else { title.to_string() });
     if !shown {
         menu = menu.item(
@@ -1200,13 +1202,14 @@ mod following {
     #[gpui_kit::test]
     fn a_tab_is_as_wide_as_its_name(cx: &mut TestAppContext) {
         let scrolls: [ScrollHandle; 2] = Default::default();
-        let window = cx.update(|cx| {
+        let opening = cx.update(|cx| {
             gpui_kit::init(cx);
             let bounds = Bounds { origin: point(px(0.), px(0.)), size: size(px(740.), px(120.)) };
             let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
             let scrolls = scrolls.clone();
-            gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Names(scrolls))).expect("a test window").0
+            gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Names(scrolls)))
         });
+        let (window, _) = cx.foreground_executor().block_test(opening).expect("a test window");
         cx.update_window(window, |_, window, cx| window.render_frame(cx)).expect("the window is open");
         let widths = |scroll: &ScrollHandle| -> Vec<_> {
             (0..NAMES.len()).map(|ix| scroll.bounds_for_item(ix).expect("the tab was laid out").size.width).collect()
@@ -1220,13 +1223,14 @@ mod following {
     #[gpui_kit::test]
     fn a_strip_drawn_anew_brings_its_shown_tab_into_view(cx: &mut TestAppContext) {
         let follow = Rc::new(FollowShown::default());
-        let window = cx.update(|cx| {
+        let opening = cx.update(|cx| {
             gpui_kit::init(cx);
             let bounds = Bounds { origin: point(px(0.), px(0.)), size: size(px(640.), px(120.)) };
             let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
             let follow = follow.clone();
-            gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Strip(follow))).expect("a test window").0
+            gpui_kit::open_window(options, cx, move |_, cx| cx.new(|_| Strip(follow)))
         });
+        let (window, _) = cx.foreground_executor().block_test(opening).expect("a test window");
         for _ in 0..2 {
             cx.update_window(window, |_, window, cx| window.render_frame(cx)).expect("the window is open");
         }

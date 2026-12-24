@@ -12,8 +12,9 @@ publish = false
 
 [workspace.dependencies]
 n0xis-client = { path = "client" }
-# Pinned exactly: GPUI moves weekly, and gpui-kit pins its matching GPUI snapshot.
-gpui-kit = { version = "=0.7.0", features = ["tree-sitter-c"] }
+# Pinned exactly: gpui-kit pins the GPUI it is built on. `gpui-fast` is the GPUI that
+# keeps what did not change from the last frame; without the defaults, it is the only one.
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-fast", "component", "assets", "x11", "tree-sitter-c"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 futures-channel = "0.3"

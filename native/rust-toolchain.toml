@@ -1,0 +1,4 @@
+# gpui-fast uses what Rust 1.100 made stable.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

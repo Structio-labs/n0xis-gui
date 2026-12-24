@@ -1,7 +1,7 @@
 # N0xis native GUI (GPUI)
 
 The N0xis desktop front end, all Rust and not finished yet, built on [GPUI Kit](https://gpui-kit.com) (`gpui-kit`,
-Apache-2.0, pinned to an exact version). It grows here, beside the Tauri build in
+Apache-2.0, pinned to an exact version) with its GPUI Fast backend. It grows here, beside the Tauri build in
 `../src-tauri` and `../ui`, until it covers everything listed in
 [`../docs/CURRENT-UI.md`](../docs/CURRENT-UI.md).
 
@@ -22,6 +22,8 @@ after three crashes in a row instead of reopening a file that kills it every tim
 ```sh
 cargo run -p n0xis-ui -- /path/to/binary
 ```
+
+The Rust version is pinned in `rust-toolchain.toml`; `rustup` fetches it by itself.
 
 The engine is found as `$N0XIS_BIN`, then `~/.local/bin/n0xis`, then `n0xis` on
 `PATH`. A `$N0XIS_BIN` that names no file is an error, not a reason to try another

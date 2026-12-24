@@ -11,6 +11,7 @@
 //! the Latin key in that place (`ctrl-g`).
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use gpui_kit::component::dock::ToggleZoom;
 use gpui_kit::*;
@@ -37,6 +38,30 @@ const VERSION: u32 = 1;
 /// fail if either name stops matching the kit's or `decompiler::KEY_CONTEXT`.
 const CONTEXTS: [&str; 2] = ["!Input", "Decompiler > Input"];
 
+/// Whose name for the Super key a key is written with.
+const SYSTEM: OperatingSystem = if cfg!(target_os = "macos") {
+    OperatingSystem::Mac
+} else if cfg!(target_os = "windows") {
+    OperatingSystem::Windows
+} else {
+    OperatingSystem::Linux
+};
+
+fn read(key: &str) -> Option<Keystroke> {
+    Keystroke::parse_with_os(key, SYSTEM).ok()
+}
+
+/// A pressed key as `keybindings.json` writes it.
+pub fn written(key: &Keystroke) -> String {
+    key.unparse(SYSTEM)
+}
+
+/// `key` runs `action` wherever commands are bound; none for a key that cannot be read.
+fn bound(key: &str, action: fn() -> Box<dyn Action>, cx: &App) -> Vec<KeyBinding> {
+    let within = |context: &str| Rc::new(KeyBindingContextPredicate::parse(context).expect("a context of the table"));
+    CONTEXTS.iter().filter_map(|context| KeyBinding::load(key, action(), Some(within(context)), false, None, cx).ok()).collect()
+}
+
 /// A command the user can bind.
 pub struct Command {
     /// What `keybindings.json` calls it.
@@ -45,10 +70,8 @@ pub struct Command {
     /// The menu it lives in.
     pub group: &'static str,
     pub defaults: &'static [&'static str],
-    /// The action the command runs, for the command palette.
+    /// The action the command runs.
     pub action: fn() -> Box<dyn Action>,
-    /// The command's binding for a keystroke, in a context.
-    bind: fn(&str, &str) -> KeyBinding,
 }
 
 macro_rules! command {
@@ -59,7 +82,6 @@ macro_rules! command {
             group: $group,
             defaults: &[$($key),*],
             action: || Box::new($action),
-            bind: |key, context| KeyBinding::new(key, $action, Some(context)),
         }
     };
 }
@@ -187,27 +209,22 @@ impl Keymap {
         config::write_atomic(&path, &json)
     }
 
-    /// Every binding the table and the user's changes make. A key this map does
-    /// not parse is left out and named in the second value.
-    pub fn bindings(&self) -> (Vec<KeyBinding>, Vec<String>) {
-        let mut bindings = Vec::new();
-        let mut refused = Vec::new();
-        for command in COMMANDS {
-            for key in self.keys(command) {
-                if Keystroke::parse(&key).is_err() {
-                    refused.push(format!("{key} (for {})", command.label));
-                    continue;
-                }
-                bindings.extend(CONTEXTS.iter().map(|context| (command.bind)(&key, context)));
-            }
-        }
-        (bindings, refused)
+    /// Every binding the table and the user's changes make.
+    fn bindings(&self, cx: &App) -> Vec<KeyBinding> {
+        COMMANDS.iter().flat_map(|c| self.keys(c).into_iter().flat_map(|key| bound(&key, c.action, cx))).collect()
+    }
+
+    /// The keys that cannot be read, and so are bound to nothing.
+    fn unreadable(&self) -> Vec<String> {
+        let of = |c: &Command| self.keys(c).into_iter().filter(|key| read(key).is_none()).map(|key| format!("{key} (for {})", c.label)).collect::<Vec<_>>();
+        COMMANDS.iter().flat_map(of).collect()
     }
 }
 
 /// Bind everything the key map says. Called once at start.
 pub fn install(cx: &mut App) -> Option<String> {
-    let (bindings, refused) = cx.global::<Keymap>().bindings();
+    let map = cx.global::<Keymap>();
+    let (bindings, refused) = (map.bindings(cx), map.unreadable());
     cx.bind_keys(bindings);
     (!refused.is_empty()).then(|| format!("These key bindings could not be read and were left out: {}.", refused.join(", ")))
 }
@@ -215,7 +232,7 @@ pub fn install(cx: &mut App) -> Option<String> {
 /// Change what `command` is bound to, now and for the next run. Keys another
 /// command had are taken from it; the answer says which, for the user.
 pub fn rebind(cx: &mut App, command: &'static Command, keys: Vec<String>) -> Result<Vec<String>, String> {
-    if let Some(bad) = keys.iter().find(|k| Keystroke::parse(k).is_err()) {
+    if let Some(bad) = keys.iter().find(|k| read(k).is_none()) {
         return Err(format!("{bad} is not a key the app can bind"));
     }
     let before: Vec<(&'static Command, Vec<String>)> = COMMANDS.iter().map(|c| (c, cx.global::<Keymap>().keys(c))).collect();
@@ -246,18 +263,17 @@ fn apply_changes(cx: &mut App, before: &[(&'static Command, Vec<String>)]) {
     for (command, old) in before {
         let now = cx.global::<Keymap>().keys(command);
         for key in old.iter().filter(|k| !now.contains(k)) {
-            bindings.extend(CONTEXTS.iter().map(|context| KeyBinding::new(key, NoAction, Some(context))));
+            bindings.extend(bound(key, || Box::new(NoAction), cx));
         }
     }
-    let (now, _) = cx.global::<Keymap>().bindings();
-    bindings.extend(now);
+    bindings.extend(cx.global::<Keymap>().bindings(cx));
     cx.bind_keys(bindings);
     cx.refresh_windows();
 }
 
 /// A key as a person writes it: `ctrl-shift-z` → `Ctrl+Shift+Z`.
 pub fn pretty(key: &str) -> String {
-    let Ok(k) = Keystroke::parse(key) else { return key.to_string() };
+    let Some(k) = read(key) else { return key.to_string() };
     let mut parts = Vec::new();
     if k.modifiers.control {
         parts.push("Ctrl".to_string());
@@ -298,7 +314,7 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), COMMANDS.len());
-        let (_, refused) = Keymap::default().bindings();
+        let refused = Keymap::default().unreadable();
         assert!(refused.is_empty(), "{refused:?}");
         // No key is a default of two commands.
         let mut keys: Vec<&str> = COMMANDS.iter().flat_map(|c| c.defaults.iter().copied()).collect();
@@ -399,7 +415,7 @@ mod typing {
     }
 
     fn open(keymap: Keymap, cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Keys>) {
-        cx.update(|cx| {
+        let opening = cx.update(|cx| {
             // In the order the app starts: the kit's own keys, then the commands'.
             gpui_kit::init(cx);
             cx.set_global(keymap);
@@ -414,8 +430,8 @@ mod typing {
                     ran: Vec::new(),
                 })
             })
-            .expect("a test window")
-        })
+        });
+        cx.foreground_executor().block_test(opening).expect("a test window")
     }
 
     /// Type `text` with `place` focused, then press `keys`; answers the
