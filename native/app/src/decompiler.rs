@@ -6,12 +6,14 @@
 //! names and types are never rewritten in the GUI.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{self, Editor, EditorState};
 use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::component::Icon;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use n0xis_client::{ClientError, DecompStyle, Decompile, Engine, FunctionEntry, Variable};
 
@@ -62,10 +64,14 @@ enum ViewState {
     Empty,
     /// The selection is an address no listed function covers.
     NoFunction(u64),
-    Loading,
+    /// `slow` once it has taken longer than [`SLOW`].
+    Loading { slow: bool },
     Ready { quality: Option<f64> },
     Failed(String),
 }
+
+/// How long a decompile may take before the view says why one can.
+const SLOW: Duration = Duration::from_millis(1500);
 
 pub struct DecompilerView {
     engine: Option<Arc<Engine>>,
@@ -83,6 +89,7 @@ pub struct DecompilerView {
     at_caret: Option<Variable>,
     focus_handle: FocusHandle,
     _request: Option<Task<()>>,
+    _slow: Option<Task<()>>,
     _caret: Subscription,
 }
 
@@ -106,6 +113,7 @@ impl DecompilerView {
             at_caret: None,
             focus_handle: cx.focus_handle(),
             _request: None,
+            _slow: None,
             _caret: caret,
         }
     }
@@ -182,8 +190,18 @@ impl DecompilerView {
 
     fn request(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(engine), Some(function)) = (self.engine.clone(), self.function.clone()) else { return };
-        self.state = ViewState::Loading;
+        self.state = ViewState::Loading { slow: false };
         cx.notify();
+        self._slow = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SLOW).await;
+            this.update(cx, |view, cx| {
+                if let ViewState::Loading { slow } = &mut view.state {
+                    *slow = true;
+                    cx.notify();
+                }
+            })
+            .ok();
+        }));
         // One key for this view: when the selection moves faster than the
         // engine answers, only the latest function is decompiled.
         let pending = engine.send_latest("decompile", &Decompile { addr: function.va, style: self.style });
@@ -264,7 +282,7 @@ impl DecompilerView {
         let theme = cx.theme();
         let title = self.function.as_ref().map_or("Decompiler".to_string(), |f| f.name.clone());
         let note = match &self.state {
-            ViewState::Loading => "decompiling…".to_string(),
+            ViewState::Loading { .. } => "decompiling…".to_string(),
             ViewState::Ready { quality: Some(q) } => format!("quality {q:.2}"),
             _ => String::new(),
         };
@@ -314,9 +332,10 @@ impl Render for DecompilerView {
                 false,
             )
             .into_any_element(),
-            ViewState::Loading => {
+            ViewState::Loading { slow } => {
                 let name = self.function.as_ref().map_or(String::new(), |f| format!(" {}", f.name));
-                message(format!("Decompiling{name}…"), false).into_any_element()
+                let why = "The first time in a program this can take longer: the engine reads all of its code once and keeps what it found.";
+                message(format!("Decompiling{name}…"), false).when(*slow, |m| m.child(div().pt_2().text_xs().child(why))).into_any_element()
             }
             ViewState::Failed(e) => message(format!("No decompilation: {e}"), true).into_any_element(),
             ViewState::Ready { .. } => Editor::new(&self.editor)

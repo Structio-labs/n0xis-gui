@@ -497,8 +497,10 @@ impl Workbench {
     fn show_location(&mut self, location: Location, window: &mut Window, cx: &mut Context<Self>) {
         let v = self.views.clone();
         v.functions.update(cx, |list, cx| list.reveal(location.va, cx));
-        v.decompiler.update(cx, |view, cx| view.show(&location, window, cx));
+        // The engine answers one request at a time, in this order: the instructions
+        // are there in a moment, a function's first decompile may read all the code.
         v.disassembly.update(cx, |view, cx| view.show(&location, cx));
+        v.decompiler.update(cx, |view, cx| view.show(&location, window, cx));
         v.graph.update(cx, |view, cx| view.show(&location, window, cx));
         v.linear.update(cx, |view, cx| view.show(&location, cx));
         v.xrefs.update(cx, |view, cx| view.show(&location, cx));
