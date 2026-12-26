@@ -1,8 +1,11 @@
-# Current UI inventory (Tauri build)
+# What the prototype does, and what the native window still lacks
 
-What the current desktop UI does, written so a rewrite can reach parity without
-dropping behaviour. Snapshot of `main` at `818c464` (2026-09-04), read from the
-source. Every item says where its data comes from:
+**[Section 12](#12-parity-checklist-for-a-rewrite) is the living part:** what the native window ([`native/`](../native/README.md)) has taken
+over, and what is still open.
+
+Sections 1 to 11 describe the prototype, the web page in a Tauri window, as it was at
+`818c464` (2026-09-04), read from the source. They are the reference the native window is
+compared with, and are not kept up to date. Every item says where its data comes from:
 
 - **engine**: the item calls the `n0xis` engine and shows its answer;
 - **demo**: the item shows built-in sample content or only a toast, with no engine call.
@@ -64,8 +67,8 @@ its demo content (used for screenshots). Deep links: `?ws=decompile|static|graph
   "Launch & attach" and "Attach to a process" (both open the process picker); three help
   links (toast only).
 - **Status bar**: mode dot and text (`static · PE <machine>` or `live · pid · name`),
-  selected address, selected name, analysis status with a spinner, a fixed `FLIRT · WARP`
-  label, zoom percentage, and an engine banner (`engine n0xis <version> · <n> cmds`) when
+  selected address, selected name, analysis status with a spinner, a fixed
+  label naming two signature formats, zoom percentage, and an engine banner (`engine n0xis <version> · <n> cmds`) when
   the engine is found.
 
 ## 3. Menus
@@ -127,7 +130,7 @@ Default layouts:
 | `decompiler` | Decompiler | engine | `decomp pseudo --style structured\|ssa\|goto` (style pills). Line numbers; syntax colouring done in the GUI; `CFG ↗` switches to the Graph workspace. |
 | `disassembly` | Disassembly | engine | `disasm --count 40`: address, bytes, mnemonic, operands, `→ name` for a branch or call into a named function, the user's comment as `; text`. |
 | `codeview` | Code | engine / demo | One pane switching Pseudo-C (engine), Disassembly (sample rows until the next selection repaints them) and Graph. |
-| `linear` | Linear · listing | engine | Whole program as one listing. Sliding window of whole functions (at most 5 000 rows) that loads up and down while scrolling. Each function stops at its exact end (`.pdata`) or at the next function. Asm and Pseudo modes. Minimap over the whole function table (brighter = loaded, accent = named); click or drag scrolls, and fast drags collapse into one jump. Clicking a function header selects it; click / shift-click selects a line range, which becomes the AI scope. |
+| `linear` | Linear · listing | engine | Whole program as one listing. Sliding window of whole functions (at most 5 000 rows) that loads up and down while scrolling. Each function stops at its exact end (`.pdata`) or at the next function. Asm and Pseudo modes. Minimap over the whole function table (brighter = loaded, accent = named); click or drag scrolls, and fast drags collapse into one jump. Clicking a function header selects it; click / shift-click selects a line range. |
 | `hex` | Hex | demo | |
 | `graph` | Control-flow graph | engine | See §7. |
 | `details` | Details · Provenance | demo | |
@@ -202,8 +205,9 @@ Default layouts:
   Forest; UI scale 90 / 100 / 110 / 125 %), Layout, Editor & code, Analysis, Dynamic &
   debug, Keybindings, Advanced. Only Appearance, Keybindings and Advanced
   (engine binary; reset all preferences) are wired; the other panes are static controls.
-- **Palette settings**, saved as `n0x.set.<id>` (see `docs/SETTINGS.md`): `cache.mode`,
-  `cache.keepOnClose`, `analyze.autorun`, `analyze.warmCfg`.
+- **Palette settings**, saved in the browser store as `n0x.set.<id>`: `cache.mode`,
+  `cache.keepOnClose`, `analyze.autorun`, `analyze.warmCfg`. They mean what the native ones
+  do (`docs/SETTINGS.md`).
 - **Keybindings**: one table drives both the settings editor and the dispatcher. Rebind
   by recording a chord (Esc cancels), unbind, revert one, reset all. Letters and digits
   match the physical key, so non-Latin keyboard layouts work. Scopes: always, a target
@@ -229,7 +233,7 @@ Found by reading the code, not by running it. Most severe first.
 1. **Sample content looks real in the native app.** With a real binary open,
    Details · Provenance, Output, Registers, Watchpoints, Live memory, Hex, Watchlist,
    Strings and Stack still show built-in sample content. The status bar starts with a
-   sample address and name and a fixed `FLIRT · WARP` label; the target chip starts with
+   sample address and name and a fixed label naming two signature formats; the target chip starts with
    a sample file name. A user cannot tell a sample from a result.
 2. **Messages with no engine call behind them.** Analyze ▸ Apply FLIRT signatures (and its
    palette entry) prints a fixed "named 118 functions"; the function menu's "Apply

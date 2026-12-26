@@ -46,7 +46,7 @@ The real-engine test compiles a small C function with planted constants and chec
 they appear in its decompilation. It skips, saying why, without a C compiler or an
 engine. The protocol tests need Python for the stand-in engine.
 
-## Status (2026-10-06)
+## Status (2026-12-25)
 
 Shell: one title bar (on Linux the window draws its own frame and controls) with a menu
 that lists only working actions; open a target from the command line, a file dialog, or
@@ -72,6 +72,9 @@ tab is a chip outlined in the accent colour when it is shown, and a divider show
 under the pointer. The sizes and shapes are in one file, `app/src/look.rs`; the colours are
 in the themes; every icon has a name in `app/src/assets.rs`, so a set can be replaced
 without touching a view.
+
+Scrollbars: a thin thumb beside everything that scrolls, in a lane of its own and shown all the
+time; a strip of tabs has one along its edge.
 
 Icon: `app/icons/app/build_icon.py` draws the application's icon and makes every size of it
 from that. Windows reads it from the executable and X11 from the window. A Wayland desktop
@@ -169,7 +172,7 @@ the target, or a folder you choose; a place that cannot be used falls back to ce
 says so); whether caches are kept when a target closes; and what the open target's caches
 take, with a button that clears them. Which folders are caches is the engine's answer
 (`project cache`), so names, comments and types are never cleared. Theme and font size are
-there too.
+there too. [`../docs/SETTINGS.md`](../docs/SETTINGS.md) lists them all.
 
 Workspaces. Decompile, Static, Graph and Dynamic, in a bar under the title (and Window ▸
 Workspace), each with its own arrangement and its own layout undo; the panels are shared,
@@ -208,6 +211,5 @@ Corners draws the graph's edges with curved bends on the same routes. Settings �
 has interface scale presets (90 to 125 %); Help ▸ Keyboard Shortcuts opens the keys page.
 
 Every view shows only what the engine returned; an empty or failed view says so. Parity
-with the Tauri build is not reached: `docs/CURRENT-UI.md` §12 lists what is done, what is
-left out on purpose, and the open gaps a second audit found on 2026-10-06. An earlier
-version of this paragraph claimed all of it, twice; both claims were wrong.
+with the prototype is not reached: [`docs/CURRENT-UI.md`](../docs/CURRENT-UI.md) §12 lists what is done, what is
+left out on purpose, and what is open.
