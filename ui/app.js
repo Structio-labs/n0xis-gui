@@ -310,7 +310,7 @@ const COMMANDS = [
 /* ---- settings registry: every option is a searchable palette entry (F1) ----
    getSet/setSet persist to localStorage; the command palette lists each setting
    with its current value and toggles/cycles it, so any preference is findable by
-   typing — the VS Code F1 model. Docs live in docs/SETTINGS.md. */
+   typing — the VS Code F1 model. */
 const SETTINGS = [
   { id: 'cache.mode', label: 'Cache location', desc: 'Where analysis caches (IR + xref index) are stored', def: 'central',
     choices: [['central', 'Central (~/.local/share)'], ['project', 'Beside the binary'], ['custom', 'Custom folder…']] },
